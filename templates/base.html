@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% set _gs = global_settings or {} %}
+    {% set _comp = _gs.company if _gs.company is defined else {} %}
+    {% set _app_name = _gs.name or _gs.company_name or (_comp.companyName if _comp is defined else None) or (_comp.name if _comp is defined else None) or 'POWERCLASSS' %}
+    <title>{% block title %}{{ _app_name }}{% endblock %}</title>
+    {% set _favicon = _gs.favicon if (_gs is defined and _gs.favicon) else None %}
+    {% if _favicon %}
+    <link rel="icon" href="{{ _favicon }}?v={{ ASSET_VERSION() }}">
+    <link rel="shortcut icon" href="{{ _favicon }}?v={{ ASSET_VERSION() }}">
+    {% else %}
+    <link rel="icon" href="/static/favicon.ico?v={{ ASSET_VERSION() }}">
+    <link rel="shortcut icon" href="/static/favicon.ico?v={{ ASSET_VERSION() }}">
+    {% endif %}
+    
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons (primary CDN) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+    <!-- Bootstrap Icons (fallback CDN) -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+    <script>
+      (function(){
+        function ensureBootstrapIcons(){
+          try {
+            var probe = document.createElement('i');
+            probe.className = 'bi';
+            document.body.appendChild(probe);
+            var famBefore = getComputedStyle(probe, '::before').fontFamily || '';
+            var fam = getComputedStyle(probe).fontFamily || '';
+            probe.remove();
+            if(!/bootstrap-icons/i.test(famBefore+fam)){
+              var link = document.createElement('link');
+              link.rel = 'stylesheet';
+              link.href = 'https://unpkg.com/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css';
+              link.crossOrigin = 'anonymous';
+              document.head.appendChild(link);
+            }
+          } catch(e){}
+        }
+        document.addEventListener('DOMContentLoaded', ensureBootstrapIcons);
+      })();
+    </script>
+    <!-- Custom CSS -->
+    <link href="/static/css/style.css?v={{ ASSET_VERSION() }}" rel="stylesheet">
+
+    <style>
+        /* Padding pour compenser la navbar fixe */
+        body#app-body {
+            padding-top: 88px;
+        }
+        
+        /* Ajustement pour les écrans plus petits */
+        @media (max-width: 991.98px) {
+            body#app-body {
+                padding-top: 78px;
+            }
+        }
+        /* Mode embarqué (iframe) : pas de navbar, pas de padding top */
+        body#app-body.embedded {
+            padding-top: 0 !important;
+        }
+        body#app-body.embedded > nav.navbar {
+            display: none !important;
+        }
+        .app-container {
+            max-width: 1900px;
+        }
+    </style>
+    
+    {% block extra_head %}{% endblock %}
+</head>
+ <body id="app-body">
+     <!-- Navigation -->
+     <nav class="navbar navbar-expand-lg navbar-light bg-white fixed-top py-3" style="box-shadow: none; border-bottom: none;">
+         <div class="container-fluid px-4">
+             <div style="width: 360px;" class="d-flex align-items-center">
+                 <a class="navbar-brand d-flex align-items-center" href="/">
+                     {% set _logo_global = (global_settings.logo or global_settings.logo_path) if global_settings is defined else None %}
+                     {% if _logo_global %}
+                         <img src="{{ _logo_global }}" alt="Logo" style="height:40px; width:auto; object-fit:contain;" />
+                     {% else %}
+                         <span class="fw-bold fs-4">{{ _app_name }}</span>
+                     {% endif %}
+                 </a>
+             </div>
+             
+             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                 <span class="navbar-toggler-icon"></span>
+             </button>
+             
+             <div class="collapse navbar-collapse" id="navbarNav">
+                 <div class="d-flex w-100 align-items-center">
+                     <ul class="navbar-nav flex-grow-1 justify-content-center gap-4" style="--bs-nav-link-color: #000000; --bs-nav-link-hover-color: #000000;">
+                     <li class="nav-item dropdown">
+                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                             Stock
+                         </a>
+                         <ul class="dropdown-menu">
+                             <li><a class="dropdown-item" href="/products"><i class="bi bi-box-seam me-2"></i>Produits</a></li>
+                             <li><a class="dropdown-item" href="/arrivals"><i class="bi bi-truck me-2"></i>Arrivages</a></li>
+                             <li><a class="dropdown-item" href="/scan"><i class="bi bi-upc-scan me-2"></i>Scanner Codes-barres</a></li>
+                         </ul>
+                     </li>
+                    
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            Ventes
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/clients"><i class="bi bi-people me-2"></i>Clients</a></li>
+                            <li><a class="dropdown-item" href="/quotations"><i class="bi bi-file-earmark-text me-2"></i>Devis</a></li>
+                            <li><a class="dropdown-item" href="/invoices"><i class="bi bi-receipt me-2"></i>Factures</a></li>
+                            <li><a class="dropdown-item" href="/daily-requests"><i class="bi bi-headset me-2"></i>Demandes Clients</a></li>
+                            <li><a class="dropdown-item" href="/daily-sales"><i class="bi bi-calendar-check me-2"></i>Ventes Quotidiennes</a></li>
+                            <li><a class="dropdown-item" href="/cash-register"><i class="bi bi-cash-stack me-2"></i>Caisse</a></li>
+                            <li><a class="dropdown-item" href="/debts"><i class="bi bi-cash-coin me-2"></i>Créances Clients</a></li>
+                        </ul>
+                    </li>
+                    
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            Achats
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/suppliers"><i class="bi bi-building me-2"></i>Fournisseurs</a></li>
+                            <li><a class="dropdown-item" href="/supplier-invoices"><i class="bi bi-receipt-cutoff me-2"></i>Factures Fournisseur</a></li>
+                            <li><a class="dropdown-item" href="/daily-purchases"><i class="bi bi-basket2 me-2"></i>Achats quotidiens</a></li>
+                            <li class="admin-only" style="display: none;"><a class="dropdown-item" href="/debts"><i class="bi bi-credit-card-2-back me-2"></i>Dettes Fournisseur</a></li>
+                        </ul>
+                    </li>
+                    
+                    <li class="nav-item dropdown admin-only" style="display: none;">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            Finances
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/cash-register"><i class="bi bi-cash-coin me-2"></i>Caisse</a></li>
+                            <li><a class="dropdown-item" href="/bank-transactions"><i class="bi bi-bank me-2"></i>Transactions Bancaires</a></li>
+                            <li><a class="dropdown-item" href="/reports"><i class="bi bi-graph-up-arrow me-2"></i>Rapports</a></li>
+                            <li><a class="dropdown-item" href="/daily-recap"><i class="bi bi-calendar-day me-2"></i>Récap Quotidien</a></li>
+                        </ul>
+                    </li>
+                    
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            Outils
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/guide"><i class="bi bi-book me-2"></i>Guide Utilisateur</a></li>
+                            <li><a class="dropdown-item" href="/google-sheets-sync"><i class="bi bi-file-earmark-spreadsheet me-2"></i>Synchronisation Google Sheets</a></li>
+                            <li><a class="dropdown-item" href="/cache-manager"><i class="bi bi-hdd-stack me-2"></i>Gestionnaire Cache</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="/whatsapp"><i class="bi bi-whatsapp me-2"></i>WhatsApp</a></li>
+                        </ul>
+                    </li>
+                     </ul>
+ 
+                     <div class="d-flex align-items-center gap-3 ms-auto" style="width: 360px; justify-content: flex-end;">
+                         <div class="position-relative" style="width: 260px;">
+                             <div class="input-group rounded-pill overflow-hidden" style="width: 260px; border: 1px solid rgba(0,0,0,0.12); background: #fff;">
+                                 <span class="input-group-text bg-white border-0"><i class="bi bi-search"></i></span>
+                                 <input class="form-control border-0" type="search" placeholder="Rechercher" id="navGlobalSearch" autocomplete="off">
+                             </div>
+                             <div class="dropdown-menu shadow p-0" id="navGlobalDropdown" style="position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1050; width: 100%; max-height: 420px; overflow: auto; display: none;"></div>
+                         </div>
+ 
+                         <div class="dropdown">
+                             <a class="btn rounded-pill px-4" href="#" role="button" data-bs-toggle="dropdown" id="userRoleBtn" style="background-color: #17a2b8; color: white;">
+                                 <span id="userRoleText">Utilisateur</span>
+                             </a>
+                             <ul class="dropdown-menu dropdown-menu-end">
+                                 <li class="admin-only" style="display:none;"><a class="dropdown-item" href="/settings">
+                                     <i class="bi bi-gear-fill me-2"></i>Paramètres
+                                 </a></li>
+                                 <li class="admin-only" style="display:none;"><hr class="dropdown-divider"></li>
+                                 <li><a class="dropdown-item" href="#" onclick="logout()">
+                                     <i class="bi bi-box-arrow-right me-2"></i>Déconnexion
+                                 </a></li>
+                             </ul>
+                         </div>
+                     </div>
+                 </div>
+             </div>
+         </div>
+     </nav>
+
+    <!-- Contenu principal -->
+    <main class="container app-container py-4 px-3 px-lg-5">
+        <!-- Alertes (toast/alerts au-dessus des modals) -->
+        <div id="alerts-container" class="position-fixed top-0 end-0 p-3" style="z-index: 20000; width: 360px;"></div>
+        
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Script pour ajouter un bouton de fermeture flottant sur tous les modals -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Créer le bouton de fermeture flottant
+        let backdropCloseBtn = null;
+        
+        // Écouter l'ouverture de tous les modals
+        document.addEventListener('show.bs.modal', function(event) {
+            const modal = event.target;
+            const hasStaticBackdrop = modal.getAttribute('data-bs-backdrop') === 'static';
+            
+            if (hasStaticBackdrop) {
+                // Créer le bouton s'il n'existe pas
+                if (!backdropCloseBtn) {
+                    backdropCloseBtn = document.createElement('button');
+                    backdropCloseBtn.className = 'modal-backdrop-close-btn';
+                    backdropCloseBtn.innerHTML = '&times;';
+                    backdropCloseBtn.title = 'Fermer';
+                    backdropCloseBtn.style.display = 'none';
+                    document.body.appendChild(backdropCloseBtn);
+                    
+                    // Gérer le clic sur le bouton
+                    backdropCloseBtn.addEventListener('click', function() {
+                        // Trouver le modal actuellement ouvert
+                        const openModal = document.querySelector('.modal.show');
+                        if (openModal) {
+                            const modalInstance = bootstrap.Modal.getInstance(openModal);
+                            if (modalInstance) {
+                                modalInstance.hide();
+                            }
+                        }
+                    });
+                }
+                
+                // Afficher le bouton après un court délai (pour que le backdrop soit visible)
+                setTimeout(function() {
+                    if (backdropCloseBtn) {
+                        backdropCloseBtn.style.display = 'flex';
+                    }
+                }, 150);
+            }
+        });
+        
+        // Écouter la fermeture de tous les modals
+        document.addEventListener('hidden.bs.modal', function(event) {
+            // Cacher le bouton quand le modal est fermé
+            if (backdropCloseBtn) {
+                backdropCloseBtn.style.display = 'none';
+            }
+        });
+    });
+    </script>
+    <!-- Client HTTP léger (remplace Axios) -->
+    <script src="/static/js/http.js?v={{ ASSET_VERSION() }}"></script>
+    <!-- JsBarcode pour l'affichage/imp. des codes-barres -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <!-- Custom JS -->
+    <script src="/static/js/auth.js?v={{ ASSET_VERSION() }}"></script>
+    <script src="/static/js/utils.js?v={{ ASSET_VERSION() }}"></script>
+    <script src="/static/js/storage.js?v={{ ASSET_VERSION() }}"></script>
+    
+    <script>
+      // Wire navbar searches to pages with query param ?q=
+      document.addEventListener('DOMContentLoaded', function() {
+        // Détecter le mode embarqué pour cacher la navbar et le padding
+        try {
+          const qp = new URLSearchParams(window.location.search);
+          const isEmbed = qp.get('embed') === '1' || (window.top !== window.self);
+          if (isEmbed) {
+            document.body.classList.add('embedded');
+          }
+        } catch(e) {}
+
+        // Afficher les éléments admin-only si l'utilisateur est admin et mettre à jour le rôle affiché
+        function showAdminElements() {
+          try {
+            const roleBtn = document.getElementById('userRoleBtn');
+            const roleText = document.getElementById('userRoleText');
+
+            if (window.authManager && window.authManager.isAdmin()) {
+              // Admin ou Manager
+              document.querySelectorAll('.admin-only').forEach(el => {
+                el.style.display = '';
+              });
+              if (roleText) roleText.textContent = 'Admin';
+              if (roleBtn) roleBtn.style.backgroundColor = '#17a2b8';
+            } else {
+              // Utilisateur normal
+              if (roleText) roleText.textContent = 'Utilisateur';
+              if (roleBtn) roleBtn.style.backgroundColor = '#6c757d';
+            }
+          } catch(e) {
+            console.error('Erreur lors de la vérification du rôle:', e);
+          }
+        }
+        
+        // Vérifier immédiatement
+        showAdminElements();
+        
+        // Revérifier après un court délai pour s'assurer que authManager.verifyAuth() est terminé
+        setTimeout(showAdminElements, 100);
+        setTimeout(showAdminElements, 500);
+
+        const globalInput = document.getElementById('navGlobalSearch');
+        const globalMenu = document.getElementById('navGlobalDropdown');
+        const clientInput = document.getElementById('navClientSearch');
+        const clientBtn = document.getElementById('navClientSearchBtn');
+        const productInput = document.getElementById('navProductSearch');
+        const productBtn = document.getElementById('navProductSearchBtn');
+        const clientMenu = document.getElementById('navClientDropdown');
+        const productMenu = document.getElementById('navProductDropdown');
+
+        function go(path, q){
+          const query = (q || '').trim();
+          const url = query ? `${path}?q=${encodeURIComponent(query)}` : path;
+          window.location.href = url;
+        }
+
+        // Helpers (used by the unified navbar search)
+        const debounceNav = (fn, wait=250) => {
+          let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+        };
+        const showMenuNav = (menu) => {
+          if (menu) {
+            menu.style.display = 'block';
+            menu.classList.add('show');
+          }
+        };
+        const hideMenuNav = (menu) => {
+          if (menu) {
+            menu.style.display = 'none';
+            menu.classList.remove('show');
+          }
+        };
+
+        if (globalInput && globalMenu) {
+          const renderUnifiedResults = (clients, products, q) => {
+            const cq = (q || '').trim();
+            const sections = [];
+
+            sections.push(`<div class="px-3 py-2 border-bottom" style="background:#fff; position: sticky; top: 0; z-index: 1;"><strong>Résultats</strong><span class="text-muted ms-2 small">"${escapeHtml(cq)}"</span></div>`);
+
+            if (Array.isArray(products) && products.length) {
+              sections.push('<div class="px-3 py-2 text-muted small" style="background:#fff;">Produits</div>');
+              sections.push(products.slice(0, 6).map(p => {
+                const name = escapeHtml(p.name || '');
+                const brand = p.brand ? escapeHtml(p.brand) : '';
+                const model = p.model ? escapeHtml(p.model) : '';
+                const meta = [brand, model].filter(Boolean).join(' • ');
+                return `<button type="button" class="dropdown-item px-3 py-2" data-type="product" data-id="${p.product_id}">
+                          <div class="d-flex align-items-start">
+                            <div class="me-2 text-primary" style="width: 18px;"><i class="bi bi-box-seam"></i></div>
+                            <div style="min-width:0;">
+                              <div class="fw-semibold text-truncate">${name}</div>
+                              ${meta ? `<div class="text-muted small text-truncate">${meta}</div>` : ''}
+                            </div>
+                          </div>
+                        </button>`;
+              }).join(''));
+              sections.push(`<div class="px-3 py-2"><a class="text-decoration-none" href="/products?q=${encodeURIComponent(cq)}"><i class="bi bi-search me-1"></i>Voir tous les produits</a></div>`);
+            }
+
+            if (Array.isArray(clients) && clients.length) {
+              sections.push('<div class="px-3 py-2 text-muted small border-top" style="background:#fff;">Clients</div>');
+              sections.push(clients.slice(0, 6).map(c => {
+                const name = escapeHtml(c.name || '');
+                const phone = c.phone ? escapeHtml(c.phone) : '';
+                return `<button type="button" class="dropdown-item px-3 py-2" data-type="client" data-id="${c.client_id}">
+                          <div class="d-flex align-items-start">
+                            <div class="me-2 text-success" style="width: 18px;"><i class="bi bi-person"></i></div>
+                            <div style="min-width:0;">
+                              <div class="fw-semibold text-truncate">${name}</div>
+                              ${phone ? `<div class="text-muted small text-truncate">${phone}</div>` : ''}
+                            </div>
+                          </div>
+                        </button>`;
+              }).join(''));
+              sections.push(`<div class="px-3 py-2"><a class="text-decoration-none" href="/clients?q=${encodeURIComponent(cq)}"><i class="bi bi-search me-1"></i>Voir tous les clients</a></div>`);
+            }
+
+            if ((!products || products.length === 0) && (!clients || clients.length === 0)) {
+              sections.push('<div class="dropdown-item text-muted small px-3 py-3">Aucun résultat</div>');
+            }
+            globalMenu.innerHTML = sections.join('');
+            showMenuNav(globalMenu);
+          };
+
+          const fetchUnified = debounceNav(async (q) => {
+            try {
+              if (!q || q.trim().length < 1) { hideMenuNav(globalMenu); return; }
+              const paramsClients = new URLSearchParams({ search: q, limit: 10 });
+              const paramsProducts = new URLSearchParams({ search: q, limit: 10 });
+              const [cResp, pResp] = await Promise.all([
+                axios.get(`/api/clients/?${paramsClients.toString()}`),
+                axios.get(`/api/products?${paramsProducts.toString()}`)
+              ]);
+              const clients = Array.isArray(cResp.data) ? cResp.data : (cResp.data.items || []);
+              const products = Array.isArray(pResp.data) ? pResp.data : (pResp.data.items || []);
+              renderUnifiedResults(clients || [], products || [], q);
+            } catch (e) {
+              console.error('Erreur recherche globale:', e);
+              globalMenu.innerHTML = '<div class="dropdown-item text-danger small px-3 py-3">Erreur chargement</div>';
+              showMenuNav(globalMenu);
+            }
+          }, 250);
+
+          globalInput.addEventListener('input', () => fetchUnified(globalInput.value));
+          globalInput.addEventListener('focus', () => { if ((globalInput.value || '').trim().length >= 1) fetchUnified(globalInput.value); });
+          globalInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if ((globalInput.value || '').trim().length >= 1) fetchUnified(globalInput.value);
+            }
+          });
+
+          globalMenu.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('.dropdown-item');
+            if (!btn) return;
+            const id = btn.getAttribute('data-id');
+            const type = btn.getAttribute('data-type');
+            if (type === 'client') {
+              window.location.href = `/clients/detail?id=${encodeURIComponent(id)}`;
+            } else if (type === 'product') {
+              const q = (globalInput && globalInput.value) ? `&q=${encodeURIComponent(globalInput.value)}` : '';
+              window.location.href = `/products?selected=${encodeURIComponent(id)}${q}`;
+            }
+          });
+        }
+
+        // Compat: only wire legacy dual-search if those elements exist
+        if (!clientInput || !productInput || !clientMenu || !productMenu) {
+          // still keep outside-click to close global menu
+          document.addEventListener('click', (e) => {
+            if (!e.target.closest('#navGlobalSearch') && !e.target.closest('#navGlobalDropdown')) { hideMenuNav(globalMenu); }
+          });
+          document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideMenuNav(globalMenu); } });
+          return;
+        }
+
+        // Helpers
+        const debounce = (fn, wait=250) => {
+          let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+        };
+        const showMenu = (menu) => { 
+          if (menu) {
+            menu.style.display = 'block';
+            menu.classList.add('show');
+          }
+        };
+        const hideMenu = (menu) => { 
+          if (menu) {
+            menu.style.display = 'none';
+            menu.classList.remove('show');
+          }
+        };
+        const formatCurrency = (v) => {
+          try { return new Intl.NumberFormat('fr-FR', { style:'currency', currency:'XOF', maximumFractionDigits:0 }).format(v||0); } catch { return (v||0)+' XOF'; }
+        };
+        const highlight = (text, q) => {
+          if (!q) return text;
+          const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return text.replace(new RegExp(esc, 'ig'), m => `<mark class="px-0">${m}</mark>`);
+        };
+
+        // Renderers
+        function renderClientResults(items, q) {
+          if (!clientMenu) return; 
+          if (!items || items.length === 0) { clientMenu.innerHTML = '<div class="dropdown-item text-muted small px-3 py-2">Aucun client</div>'; showMenu(clientMenu); return; }
+          clientMenu.innerHTML = items.slice(0,8).map(c => {
+            const name = highlight(escapeHtml(c.name || ''), q);
+            const contact = c.contact ? escapeHtml(c.contact) : null;
+            const email = c.email ? escapeHtml(c.email) : null;
+            const phone = c.phone ? escapeHtml(c.phone) : null;
+            const city = c.city ? escapeHtml(c.city) : null;
+            const address = c.address ? escapeHtml(c.address).substring(0, 50) + (c.address.length > 50 ? '...' : '') : null;
+            
+            return `<button type="button" class="dropdown-item px-3 py-2" data-id="${c.client_id}" data-type="client" style="border-bottom: 1px solid #f0f0f0;">
+                      <div class="d-flex align-items-start">
+                        <div class="me-2 d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-circle" style="width: 40px; height: 40px; flex-shrink: 0; font-weight: bold;">
+                          ${(c.name || '').charAt(0).toUpperCase()}
+                        </div>
+                        <div class="flex-grow-1" style="min-width: 0;">
+                          <div class="fw-semibold mb-1">${name}</div>
+                          ${contact ? `<div class="mb-1"><small class="text-muted"><i class="bi bi-person me-1"></i>${contact}</small></div>` : ''}
+                          ${phone ? `<div class="mb-1"><small class="text-muted"><i class="bi bi-telephone me-1"></i><a href="tel:${phone}" class="text-decoration-none">${phone}</a></small></div>` : ''}
+                          ${email ? `<div class="mb-1"><small class="text-muted"><i class="bi bi-envelope me-1"></i><a href="mailto:${email}" class="text-decoration-none">${email}</a></small></div>` : ''}
+                          ${city ? `<div class="mb-1"><small class="text-muted"><i class="bi bi-geo-alt me-1"></i>${city}</small></div>` : ''}
+                          ${address ? `<div class="mb-1"><small class="text-muted text-truncate d-block" style="max-width: 200px;" title="${escapeHtml(c.address)}">${address}</small></div>` : ''}
+                        </div>
+                      </div>
+                    </button>`;
+          }).join('');
+          showMenu(clientMenu);
+        }
+        function renderProductResults(items, q) {
+          if (!productMenu) return;
+          if (!items || items.length === 0) { productMenu.innerHTML = '<div class="dropdown-item text-muted small px-3 py-2">Aucun produit</div>'; showMenu(productMenu); return; }
+          productMenu.innerHTML = items.slice(0,8).map(p => {
+            const name = highlight(escapeHtml(p.name || ''), q);
+            const hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
+            const availableVariants = hasVariants ? (p.variants || []).filter(v => !v.is_sold).length : 0;
+            const totalVariants = hasVariants ? (p.variants || []).length : 0;
+            const soldVariants = hasVariants ? (p.variants || []).filter(v => v.is_sold).length : 0;
+            const stockCount = hasVariants ? availableVariants : (p.quantity || 0);
+            const inStock = stockCount > 0;
+            
+            // Niveau de stock avec indicateur visuel
+            let stockBadge = '';
+            let stockLevel = '';
+            if (hasVariants) {
+              const stockPercent = totalVariants > 0 ? (availableVariants / totalVariants) * 100 : 0;
+              if (availableVariants === 0) {
+                stockBadge = '<span class="badge bg-danger">Rupture</span>';
+                stockLevel = '<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-danger" style="width: 0%"></div></div>';
+              } else if (stockPercent <= 20) {
+                stockBadge = `<span class="badge bg-warning text-dark">Stock critique: ${availableVariants}/${totalVariants}</span>`;
+                stockLevel = `<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-danger" style="width: ${stockPercent}%"></div></div>`;
+              } else if (stockPercent <= 50) {
+                stockBadge = `<span class="badge bg-warning">Stock faible: ${availableVariants}/${totalVariants}</span>`;
+                stockLevel = `<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-warning" style="width: ${stockPercent}%"></div></div>`;
+              } else {
+                stockBadge = `<span class="badge bg-success">Stock: ${availableVariants}/${totalVariants}</span>`;
+                stockLevel = `<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-success" style="width: ${stockPercent}%"></div></div>`;
+              }
+            } else {
+              if (stockCount === 0) {
+                stockBadge = '<span class="badge bg-danger">Rupture</span>';
+                stockLevel = '<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-danger" style="width: 0%"></div></div>';
+              } else if (stockCount <= 3) {
+                stockBadge = `<span class="badge bg-warning text-dark">Stock critique: ${stockCount}</span>`;
+                stockLevel = '<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-danger" style="width: 30%"></div></div>';
+              } else if (stockCount <= 10) {
+                stockBadge = `<span class="badge bg-warning">Stock faible: ${stockCount}</span>`;
+                stockLevel = '<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-warning" style="width: 60%"></div></div>';
+              } else {
+                stockBadge = `<span class="badge bg-success">Stock: ${stockCount}</span>`;
+                stockLevel = '<div class="progress mt-1" style="height: 4px;"><div class="progress-bar bg-success" style="width: 100%"></div></div>';
+              }
+            }
+            
+            // Statistiques de ventes
+            const salesStats = p.salesStats || { totalSales: 0, totalQuantity: 0, totalRevenue: 0 };
+            const salesInfo = salesStats.totalSales > 0 
+              ? `<div class="mt-2 pt-2 border-top">
+                  <div class="row g-2">
+                    <div class="col-4">
+                      <small class="text-muted d-block">Ventes</small>
+                      <strong class="text-primary">${salesStats.totalSales}</strong>
+                    </div>
+                    <div class="col-4">
+                      <small class="text-muted d-block">Quantité</small>
+                      <strong>${salesStats.totalQuantity}</strong>
+                    </div>
+                    <div class="col-4">
+                      <small class="text-muted d-block">Revenu</small>
+                      <strong class="text-success">${formatCurrency(salesStats.totalRevenue)}</strong>
+                    </div>
+                  </div>
+                </div>`
+              : '';
+            
+            // Image du produit (miniature)
+            const imageUrl = p.image_path ? `/${p.image_path}` : null;
+            const imageHtml = imageUrl 
+              ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(p.name || '')}" class="me-2" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px; flex-shrink: 0;">`
+              : `<div class="me-2 d-flex align-items-center justify-content-center bg-light" style="width: 50px; height: 50px; border-radius: 4px; flex-shrink: 0;"><i class="bi bi-box text-muted"></i></div>`;
+            
+            // Informations de base
+            const baseInfo = [p.category, p.brand, p.model].filter(Boolean);
+            
+            // Description tronquée (max 80 caractères)
+            const description = p.description ? escapeHtml(p.description).substring(0, 80) + (p.description.length > 80 ? '...' : '') : '';
+            
+            // Prix de vente
+            const price = p.price ? formatCurrency(parseFloat(p.price)) : '-';
+            const priceInfo = `<span class="text-primary fw-bold">${price}</span>`;
+            
+            // Prix de gros si disponible
+            const wholesalePrice = p.wholesale_price ? formatCurrency(parseFloat(p.wholesale_price)) : null;
+            const wholesaleInfo = wholesalePrice ? `<small class="text-muted ms-2">Gros: ${wholesalePrice}</small>` : '';
+            
+            // Condition du produit
+            const condition = p.condition ? `<span class="badge bg-info text-dark ms-1">${escapeHtml(String(p.condition).charAt(0).toUpperCase() + String(p.condition).slice(1))}</span>` : '';
+            
+            // Code-barres si disponible
+            const barcodeInfo = p.barcode ? `<div class="mt-1"><small class="text-muted"><i class="bi bi-upc-scan me-1"></i>Code: <code>${escapeHtml(p.barcode)}</code></small></div>` : '';
+            
+            // Variantes avec détails si recherche correspond
+            let variantMatches = '';
+            if (hasVariants && q && q.trim().length > 0) {
+              const searchLower = q.toLowerCase();
+              const matchingVariants = (p.variants || []).filter(v => {
+                const imei = (v.imei_serial || '').toLowerCase();
+                const barcode = (v.barcode || '').toLowerCase();
+                return imei.includes(searchLower) || barcode.includes(searchLower);
+              });
+              if (matchingVariants.length > 0) {
+                variantMatches = `<div class="mt-1 border-top pt-1">${matchingVariants.slice(0, 3).map(v => {
+                  const display = v.imei_serial || v.barcode || '';
+                  const variantCondition = v.condition ? ` <span class="badge bg-secondary">${escapeHtml(String(v.condition).charAt(0).toUpperCase() + String(v.condition).slice(1))}</span>` : '';
+                  const soldBadge = v.is_sold ? ' <span class="badge bg-warning text-dark">Vendu</span>' : '';
+                  return `<small class="text-info d-block"><i class="bi bi-tag me-1"></i>${escapeHtml(display)}${variantCondition}${soldBadge}</small>`;
+                }).join('')}</div>`;
+              }
+            }
+            
+            // Informations sur les variantes (si produit avec variantes)
+            let variantsInfo = '';
+            if (hasVariants) {
+              variantsInfo = `<small class="text-muted"><i class="bi bi-list-ul me-1"></i>${totalVariants} variante${totalVariants > 1 ? 's' : ''} (${soldVariants} vendue${soldVariants > 1 ? 's' : ''}, ${availableVariants} disponible${availableVariants > 1 ? 's' : ''})</small>`;
+            }
+            
+            return `<button type="button" class="dropdown-item px-3 py-2" data-id="${p.product_id}" data-type="product" style="border-bottom: 1px solid #f0f0f0;">
+                      <div class="d-flex align-items-start">
+                        ${imageHtml}
+                        <div class="flex-grow-1" style="min-width: 0;">
+                          <div class="d-flex justify-content-between align-items-start mb-1">
+                            <div class="flex-grow-1">
+                              <span class="fw-semibold">${name}</span>
+                              ${condition}
+                            </div>
+                            ${stockBadge}
+                          </div>
+                          ${stockLevel}
+                          ${baseInfo.length > 0 ? `<div class="mb-1 mt-1"><small class="text-muted">${escapeHtml(baseInfo.join(' • '))}</small></div>` : ''}
+                          ${description ? `<div class="mb-1"><small class="text-muted">${description}</small></div>` : ''}
+                          <div class="d-flex align-items-center flex-wrap mb-1">
+                            ${priceInfo}
+                            ${wholesaleInfo}
+                          </div>
+                          ${barcodeInfo}
+                          ${variantsInfo}
+                          ${variantMatches}
+                          ${salesInfo}
+                        </div>
+                      </div>
+                    </button>`;
+          }).join('');
+          showMenu(productMenu);
+        }
+
+        // Fetchers
+        const fetchClients = debounce(async (q) => {
+          try {
+            if (!q || q.trim().length < 2) { hideMenu(clientMenu); return; }
+            // Utiliser l'API avec le paramètre search pour une recherche côté serveur efficace
+            const params = new URLSearchParams({ search: q, limit: 10 });
+            const { data } = await axios.get(`/api/clients/?${params.toString()}`);
+            const list = Array.isArray(data) ? data : (data.items || []);
+            renderClientResults(list, q);
+          } catch(e) {
+            console.error('Erreur recherche clients:', e);
+            clientMenu.innerHTML = '<div class="dropdown-item text-danger small px-3 py-2">Erreur chargement</div>';
+            showMenu(clientMenu);
+          }
+        }, 250);
+
+        // Cache pour les stats de ventes (éviter les requêtes répétées)
+        const salesStatsCache = new Map();
+        
+        // Fonction pour obtenir les stats de ventes d'un produit
+        async function getProductSalesStats(productId) {
+          if (salesStatsCache.has(productId)) {
+            return salesStatsCache.get(productId);
+          }
+          try {
+            const resp = await axios.get(`/api/products/id/${productId}/sales-stats`);
+            const stats = {
+              totalSales: resp.data.total_sales || 0,
+              totalQuantity: resp.data.total_quantity || 0,
+              totalRevenue: resp.data.total_revenue || 0
+            };
+            salesStatsCache.set(productId, stats);
+            return stats;
+          } catch(e) {
+            console.warn('Erreur récupération stats ventes:', e);
+            const stats = { totalSales: 0, totalQuantity: 0, totalRevenue: 0 };
+            salesStatsCache.set(productId, stats);
+            return stats;
+          }
+        }
+
+        const fetchProducts = debounce(async (q) => {
+          try {
+            if (!q || q.trim().length < 2) { hideMenu(productMenu); return; }
+            const params = new URLSearchParams({ limit: 20, search: q });
+            const resp = await axios.get(`/api/products?${params.toString()}`);
+            const items = resp.data || [];
+            
+            // Charger les stats de ventes pour tous les produits en parallèle
+            const productsWithStats = await Promise.all(
+              items.slice(0, 8).map(async (p) => {
+                const stats = await getProductSalesStats(p.product_id);
+                return { ...p, salesStats: stats };
+              })
+            );
+            
+            renderProductResults(productsWithStats, q);
+          } catch(e) {
+            console.error('Erreur recherche produits:', e);
+            productMenu.innerHTML = '<div class="dropdown-item text-danger small px-3 py-2">Erreur chargement</div>';
+            showMenu(productMenu);
+          }
+        }, 250);
+
+        if (clientInput && clientBtn) {
+          clientBtn.addEventListener('click', () => go('/clients', clientInput.value));
+          clientInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go('/clients', clientInput.value); } });
+          clientInput.addEventListener('input', () => fetchClients(clientInput.value));
+          clientInput.addEventListener('focus', () => { if ((clientInput.value||'').length >= 2) fetchClients(clientInput.value); });
+        }
+        if (productInput && productBtn) {
+          productBtn.addEventListener('click', () => go('/products', productInput.value));
+          productInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go('/products', productInput.value); } });
+          productInput.addEventListener('input', () => fetchProducts(productInput.value));
+          productInput.addEventListener('focus', () => { if ((productInput.value||'').length >= 2) fetchProducts(productInput.value); });
+        }
+
+        // Click handling on dropdowns
+        function handleMenuClick(ev) {
+          const btn = ev.target.closest('.dropdown-item');
+          if (!btn) return;
+          const id = btn.getAttribute('data-id');
+          const type = btn.getAttribute('data-type');
+          if (type === 'client') {
+            window.location.href = `/clients/detail?id=${encodeURIComponent(id)}`;
+          } else if (type === 'product') {
+            // Redirige vers la page produits et ouvre le détail via paramètre
+            const q = (productInput && productInput.value) ? `&q=${encodeURIComponent(productInput.value)}` : '';
+            window.location.href = `/products?selected=${encodeURIComponent(id)}${q}`;
+          }
+        }
+        if (clientMenu) clientMenu.addEventListener('click', handleMenuClick);
+        if (productMenu) productMenu.addEventListener('click', handleMenuClick);
+
+        // Close menus on outside click or escape
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#navSearchContainer')) { hideMenu(clientMenu); hideMenu(productMenu); }
+          if (!e.target.closest('#navGlobalSearch') && !e.target.closest('#navGlobalDropdown')) { hideMenu(globalMenu); }
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideMenu(clientMenu); hideMenu(productMenu); hideMenu(globalMenu); } });
+      });
+    </script>
+    <script>
+      (function(){
+        try{
+          if (document.body && document.body.classList.contains('embedded')) return;
+          var lastV = '{{ ASSET_VERSION() }}';
+          function reloadWith(v){
+            try{
+              if ('caches' in window) {
+                caches.keys().then(function(keys){ keys.forEach(function(k){ caches.delete(k); }); });
+              }
+            }catch(e){}
+            try{
+              var u = new URL(window.location.href);
+              u.searchParams.set('__v', v);
+              window.location.replace(u.toString());
+            }catch(e){ window.location.reload(); }
+          }
+          function tick(){
+            fetch('/__live/version', {cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+              var v = j && j.v ? String(j.v) : null;
+              if (v && v !== lastV){ reloadWith(v); }
+            }).catch(function(){});
+          }
+          setInterval(tick, 2000);
+        }catch(e){}
+      })();
+    </script>
+    
+    {% block extra_scripts %}{% endblock %}
+
+    <!-- Scroll navigation buttons -->
+    <div id="scrollBtns" style="position:fixed;bottom:20px;right:20px;z-index:1070;display:flex;flex-direction:column;gap:8px;">
+        <button id="scrollTopBtn"
+                style="display:none;width:40px;height:40px;border-radius:50%;border:none;background:rgba(0,0,0,0.5);color:#fff;font-size:18px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.3);"
+                title="Haut de page">
+            <i class="bi bi-arrow-up"></i>
+        </button>
+        <button id="scrollBottomBtn"
+                style="display:none;width:40px;height:40px;border-radius:50%;border:none;background:rgba(0,0,0,0.5);color:#fff;font-size:18px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.3);"
+                title="Bas de page">
+            <i class="bi bi-arrow-down"></i>
+        </button>
+    </div>
+    <script>
+    (function(){
+        var topBtn=document.getElementById('scrollTopBtn'),
+            botBtn=document.getElementById('scrollBottomBtn');
+
+        function getScrollTarget(){
+            var modal=document.querySelector('.modal.show');
+            return modal||document.documentElement;
+        }
+        function getMetrics(){
+            var t=getScrollTarget();
+            if(t.classList && t.classList.contains('modal')){
+                return {el:t, st:t.scrollTop, sh:t.scrollHeight, ch:t.clientHeight};
+            }
+            return {el:null, st:window.scrollY||document.documentElement.scrollTop,
+                    sh:document.documentElement.scrollHeight, ch:document.documentElement.clientHeight};
+        }
+        function scrollTo(pos){
+            var m=getMetrics();
+            if(m.el){m.el.scrollTo({top:pos,behavior:'smooth'});}
+            else{window.scrollTo({top:pos,behavior:'smooth'});}
+        }
+        function show(btn,visible){
+            btn.style.display=visible?'flex':'none';
+            btn.style.alignItems='center';
+            btn.style.justifyContent='center';
+        }
+        function update(){
+            var m=getMetrics();
+            show(topBtn,m.st>200);
+            show(botBtn,m.st+m.ch<m.sh-100);
+        }
+        topBtn.addEventListener('click',function(){scrollTo(0);});
+        botBtn.addEventListener('click',function(){var m=getMetrics();scrollTo(m.sh);});
+
+        window.addEventListener('scroll',update,{passive:true});
+        window.addEventListener('resize',update,{passive:true});
+        // Listen for scroll inside modals
+        document.addEventListener('scroll',function(){update();},true);
+        // Update when modals open/close
+        document.addEventListener('shown.bs.modal',function(){update();});
+        document.addEventListener('hidden.bs.modal',function(){update();});
+        update();
+    })();
+    </script>
+</body>
+</html>
+

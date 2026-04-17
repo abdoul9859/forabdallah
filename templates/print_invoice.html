@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facture {{ invoice.invoice_number }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300..900;1,300..900&display=swap');
+
+        :root {
+            --yellow: #0ea5e9; /* primary brand blue */
+            --black: #0b1324;
+            --gray: #4b5563;
+            --light-gray: #f0f7ff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            margin: 0; padding: 0; width: 100%; min-height: 100vh; background-color: #e5e5e5;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif; line-height: 1.5; font-size: 11pt; color: var(--black); display: flex; justify-content: center; align-items: center; padding: 20px;
+        }
+
+        .no-print { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 1000; }
+        .no-print button { padding: 10px 20px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 14px; }
+        .btn-print { background-color: var(--yellow); color: white; }
+        .btn-return { background-color: var(--black); color: white; }
+
+        @media print {
+            html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; background: white; }
+            .invoice-page { box-shadow: none !important; margin: 0 !important; }
+            .no-print { display: none !important; }
+            @page { size: A4; margin: 0; }
+        }
+
+        .invoice-page { width: 210mm; height: 297mm; background: white; box-shadow: 0 4px 20px rgba(0,0,0,0.1); position: relative; border: 8px solid var(--yellow); padding: 56px 64px 44px 64px; display: flex; flex-direction: column; }
+
+        .logo-brand { font-size: 60px; font-weight: 900; font-style: italic; color: var(--yellow); letter-spacing: -2px; margin-bottom: 24px; line-height: 1; text-transform: uppercase; }
+        .logo-brand img { height: 64px; width: auto; object-fit: contain; display: block; }
+
+        .content-grid { display: grid; grid-template-columns: 20% 80%; gap: 24px; align-items: start; }
+        .sidebar-left { grid-column: 1; }
+        .main-right { grid-column: 2; padding: 0 24px; }
+
+        .info-column { max-width: 260px; }
+        .info-column h3 { font-size: 11px; font-weight: 700; color: var(--yellow); margin: 18px 0 12px; }
+        .info-column p { font-size: 10px; margin: 10px 0; color: var(--black); line-height: 1.6; }
+        .info-column p strong { font-weight: 700; display: inline-block; margin-bottom: 4px; }
+        .sidebar-left .info-column + .info-column { margin-top: 28px; }
+
+        .title-section { display: grid; grid-template-columns: 1fr auto auto; align-items: start; column-gap: 20px; margin: 10px 0 0; }
+        .doc-title { font-size: 36px; font-weight: 700; margin: 0; color: var(--black); }
+        .doc-number { font-size: 13px; font-weight: 600; color: var(--black); align-self: end; white-space: nowrap; }
+        .date-line { text-align: right; font-size: 12px; }
+        .date-box { text-align: right; }
+        .date-box .label { font-size: 12px; color: var(--black); }
+        .date-box .value { font-size: 13px; font-weight: 700; }
+        
+        .financial-summary { display: flex; justify-content: space-between; align-items: flex-start; margin: 24px 0; gap: 18px; }
+        .fin-block { flex: 1; }
+        .fin-block .label { font-size: 11px; color: var(--yellow); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+        .fin-block .subtitle { font-size: 12px; font-weight: 500; color: var(--black); margin-bottom: 4px; }
+        .fin-block .amount { font-size: 14px; font-weight: 700; color: var(--black); white-space: nowrap; }
+        .fin-block.total-charge { text-align: right; }
+        .fin-block.total-charge .label { font-size: 12px; }
+        .fin-block.total-charge .amount { font-size: 24px; font-weight: 900; white-space: nowrap; }
+
+
+        .products-table { width: 100%; border-collapse: collapse; margin: 18px 0; }
+        .products-table thead th { background: white; padding: 10px 12px; text-align: left; font-size: 10px; font-weight: 700; color: var(--black); text-transform: uppercase; border: 1px solid #e6e6e6; }
+        .products-table tbody td { padding: 9px 12px; font-size: 10.5px; color: var(--black); border: 1px solid #e6e6e6; vertical-align: top; }
+        .products-table th:not(:first-child), .products-table td:not(:first-child) { white-space: nowrap; }
+        .products-table .text-right { text-align: right; }
+        .products-table .text-center { text-align: center; }
+        .products-table col.desc { width: 52%; }
+        .products-table col.qty { width: 10%; }
+        .products-table col.price { width: 18%; }
+        .products-table col.total { width: 20%; }
+
+        .totals-section { display: flex; justify-content: flex-end; margin-top: 20px; }
+        .totals-box { min-width: 350px; background: white; }
+        .totals-row { display: flex; justify-content: space-between; padding: 12px 16px; font-size: 14px; font-weight: 700; border-top: 2px solid var(--black); }
+
+        .note { margin-top: 30px; padding: 12px; background: var(--light-gray); border-left: 4px solid var(--yellow); font-size: 11px; color: var(--gray); display: flex; align-items: center; gap: 8px; }
+        .note::before { content: '●'; color: var(--yellow); font-size: 16px; }
+
+        .footer { margin-top: auto; padding-top: 20px; display: flex; justify-content: space-between; align-items: center; font-size: 7.5px; color: var(--gray); flex-wrap: wrap; gap: 8px; }
+        .footer-item { white-space: nowrap; }
+        .footer-item strong { color: var(--black); font-weight: 600; margin-right: 2px; }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button id="printBtn" class="btn-print">Imprimer</button>
+        <button id="returnBtn" class="btn-return">Retour</button>
+    </div>
+
+    <div class="invoice-page">
+        {% set _logo = settings.logo or settings.logo_path %}
+        <div class="logo-brand">{% if _logo %}<img src="{{ _logo }}" alt="Logo">{% else %}Nitec{% endif %}</div>
+
+        <div class="content-grid">
+            <div class="sidebar-left">
+                <div class="info-column">
+                    <h3>Informations du client</h3>
+                    <p><strong>Client:</strong></p>
+                    {% if invoice.client %}
+                    <p>{{ invoice.client.name }}</p>
+                    {% endif %}
+                    <p style="margin-top: 12px;"><strong>N de téléphone:</strong></p>
+                    {% if invoice.client and invoice.client.phone %}
+                    <p>{{ invoice.client.phone }}</p>
+                    {% endif %}
+                    <p style="margin-top: 12px;"><strong>Adresses:</strong></p>
+                    {% if invoice.client and invoice.client.address %}
+                    <p>{{ invoice.client.address }}{% if invoice.client.city %}, {{ invoice.client.city }}{% endif %}</p>
+                    {% endif %}
+                </div>
+                <div class="info-column" style="margin-top: 20px;">
+                    <h3>Informations du (entreprise)</h3>
+                    <p><strong>Contacts:</strong></p>
+                    {% if settings.phone %}<p>{{ settings.phone }}</p>{% endif %}
+                    {% if settings.phone2 %}<p>{{ settings.phone2 }}</p>{% endif %}
+                    <p style="margin-top: 12px;"><strong>Bank Account Name</strong></p>
+                    {% if settings.email %}<p>{{ settings.email }}</p>{% endif %}
+                    <p style="margin-top: 12px;"><strong>Adresses:</strong></p>
+                    <p>{{ settings.address or '' }}{% if settings.city %}, {{ settings.city }}{% endif %}</p>
+                </div>
+            </div>
+            <div class="main-right">
+                <div class="title-section">
+                    <h1 class="doc-title">Facture</h1>
+                    <div>
+                        <p class="doc-number">N°F #{{ invoice.invoice_number }}</p>
+                    </div>
+                    <div class="date-box">
+                        <div class="label">Date de délivrance :</div>
+                        <div class="value">{{ invoice.date | format_date }}</div>
+                    </div>
+                </div>
+
+                <div class="financial-summary">
+                    <div class="fin-block">
+                        <div class="label">DE 4J</div>
+                        <div class="subtitle">Il vous reste à payer</div>
+                        <div class="amount">{{ (invoice.remaining_amount if invoice.remaining_amount is not none else invoice.total or 0) | format_cfa }}</div>
+                    </div>
+                    <div class="fin-block">
+                        <div class="label">TO</div>
+                        <div class="subtitle">Vous avez payé</div>
+                        <div class="amount">{{ (invoice.paid_amount or 0) | format_cfa }}</div>
+                    </div>
+                    <div class="fin-block total-charge">
+                        <div class="label">TOTAL CHARGE</div>
+                        <div class="amount">{{ (invoice.total or 0) | format_cfa }}</div>
+                    </div>
+                </div>
+
+                {% set has_item_discounts = grouped_items | selectattr('discount') | selectattr('discount', 'gt', 0) | list | length > 0 %}
+                <table class="products-table">
+                    <colgroup>
+                        <col class="desc">
+                        <col class="qty">
+                        <col class="price">
+                        {% if has_item_discounts %}<col style="width: 12%;">{% endif %}
+                        <col class="total">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>DESCRIPTION</th>
+                            <th class="text-center">QTIE</th>
+                            <th class="text-right">PRIX UNITAIRE</th>
+                            {% if has_item_discounts %}<th class="text-right">RÉDUCTION</th>{% endif %}
+                            <th class="text-right">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in grouped_items %}
+                        <tr>
+                            <td>
+                                <div style="font-weight: 600; margin-bottom: 4px;">{{ item.name | replace('\u00a0',' ') | replace(' (IMEI', '') | safe }}</div>
+                                {% if item.imeis %}
+                                    {% for imei in item.imeis %}
+                                        {% set attrs = variant_attributes.get(imei, {}) %}
+                                        {% if attrs %}
+                                            <div style="font-size: 9.5px; line-height: 1.4; margin-top: 2px; color: #333;">
+                                                {% if attrs.get('Processeur') %}<div><strong>Processeur :</strong> {{ attrs['Processeur'] }}</div>{% endif %}
+                                                {% if attrs.get('Mémoire RAM') %}<div><strong>Mémoire RAM :</strong> {{ attrs['Mémoire RAM'] }}</div>{% endif %}
+                                                {% if attrs.get('Stockage') %}<div><strong>Stockage :</strong> {{ attrs['Stockage'] }}</div>{% endif %}
+                                                {% if attrs.get('Carte Graphique') %}<div><strong>Carte Graphique :</strong> {{ attrs['Carte Graphique'] }}</div>{% endif %}
+                                                {% if attrs.get('Écran') %}<div><strong>Écran :</strong> {{ attrs['Écran'] }}</div>{% endif %}
+                                                {% if attrs.get('IMEI') %}<div><strong>IMEI :</strong> {{ attrs['IMEI'] }}</div>{% endif %}
+                                                {% if attrs.get('Numéro de série') and not attrs.get('IMEI') %}<div><strong>Numéro de série :</strong> {{ attrs['Numéro de série'] }}</div>{% endif %}
+                                                {% if attrs.get('Code-barres') %}<div><strong>Code-barres :</strong> {{ attrs['Code-barres'] }}</div>{% endif %}
+                                            </div>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endif %}
+                            </td>
+                            <td class="text-center">{{ item.qty | format_number }}</td>
+                            <td class="text-right">{{ item.price | format_cfa }}</td>
+                            {% if has_item_discounts %}<td class="text-right" style="color: #dc2626;">{% if item.discount and item.discount > 0 %}-{{ item.discount | format_cfa }}{% else %}-{% endif %}</td>{% endif %}
+                            <td class="text-right">{{ item.total | format_cfa }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="totals-section">
+                    <div class="totals-box">
+                        {% if invoice.discount and invoice.discount > 0 %}
+                        <div class="totals-row" style="border-top: 1px solid #e6e6e6; font-weight: 500; font-size: 12px;">
+                            <span>Sous-total</span>
+                            <span>{{ (invoice.subtotal or 0) | format_cfa }}</span>
+                        </div>
+                        <div class="totals-row" style="border-top: 1px solid #e6e6e6; font-weight: 500; font-size: 12px; color: #dc2626;">
+                            <span>Réduction</span>
+                            <span>-{{ (invoice.discount or 0) | format_cfa }}</span>
+                        </div>
+                        {% endif %}
+                        {% if invoice.show_tax and invoice.tax_amount and invoice.tax_amount > 0 %}
+                        <div class="totals-row" style="border-top: 1px solid #e6e6e6; font-weight: 500; font-size: 12px;">
+                            <span>TVA ({{ invoice.tax_rate or 18 }}%)</span>
+                            <span>{{ (invoice.tax_amount or 0) | format_cfa }}</span>
+                        </div>
+                        {% endif %}
+                        <div class="totals-row">
+                            <span>TOTAL</span>
+                            <span>{{ (invoice.total or 0) | format_cfa }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="note">
+                    Un reçu attestant le paiement peut être envoyé au numéro / à l'adresse e-mail fournis.
+                </div>
+                
+                {% if detected_categories and warranties %}
+                <div class="warranties-section" style="margin-top: 24px;">
+                    <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 16px;">Conditions de garantie</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; font-size: 8px; line-height: 1.4;">
+                        {% for category in detected_categories %}
+                            {% if warranties.get(category) %}
+                            <div>
+                                <h4 style="font-size: 9px; font-weight: 700; margin-bottom: 6px; color: var(--yellow);">{{ category }}</h4>
+                                <div style="white-space: pre-line;">{{ warranties[category] }}</div>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% if warranties.get('general') %}
+                    <div style="margin-top: 12px;">
+                        <h4 style="font-size: 9px; font-weight: 700; margin-bottom: 6px;">Clause générale</h4>
+                        <div style="font-size: 8px; line-height: 1.4; white-space: pre-line;">{{ warranties['general'] }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="footer">
+            {% if contacts.youtube %}<div class="footer-item"><strong>YouTube</strong> {{ contacts.youtube }}</div>{% endif %}
+            {% if contacts.instagram %}<div class="footer-item"><strong>Instagram</strong> {{ contacts.instagram }}</div>{% endif %}
+            {% if contacts.tiktok %}<div class="footer-item"><strong>TikTok</strong> {{ contacts.tiktok }}</div>{% endif %}
+            {% if contacts.snapchat %}<div class="footer-item"><strong>Snapchat</strong> {{ contacts.snapchat }}</div>{% endif %}
+            {% if contacts.whatsapp %}<div class="footer-item"><strong>WhatsApp</strong> {{ contacts.whatsapp }}</div>{% endif %}
+            {% if contacts.x %}<div class="footer-item"><strong>X</strong> {{ contacts.x }}</div>{% endif %}
+            {% if contacts.facebook %}<div class="footer-item"><strong>Facebook</strong> {{ contacts.facebook }}</div>{% endif %}
+            {% if contacts.threads %}<div class="footer-item"><strong>Threads</strong> {{ contacts.threads }}</div>{% endif %}
+            {% if contacts.telegram %}<div class="footer-item"><strong>Telegram</strong> {{ contacts.telegram }}</div>{% endif %}
+            {% if contacts.pinterest %}<div class="footer-item"><strong>Pinterest</strong> {{ contacts.pinterest }}</div>{% endif %}
+            {% if contacts.linkedin %}<div class="footer-item"><strong>LinkedIn</strong> {{ contacts.linkedin }}</div>{% endif %}
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() {
+            document.getElementById('printBtn')?.addEventListener('click', function(){ window.print(); });
+            document.getElementById('returnBtn')?.addEventListener('click', function(){ window.location.href = '/invoices'; });
+            // Auto-print si ouvert en pop-up
+            const isInPopup = !!window.opener && window.name === 'invoice_print_popup';
+            if (isInPopup) {
+                setTimeout(() => window.print(), 400);
+            }
+        };
+        // Fermer la pop-up après impression
+        window.onafterprint = function() {
+            if (!!window.opener && window.name === 'invoice_print_popup') {
+                try { window.close(); } catch(e) {}
+            }
+        };
+    </script>
+</body>
+</html>
+
+

@@ -1,0 +1,885 @@
+{% extends "base.html" %}
+
+{% block title %}Tableau de bord - Nitec{% endblock %}
+
+{% block extra_head %}
+<style>
+/* Dashboard Complet - Minimaliste */
+.dash {
+    background: transparent;
+    min-height: calc(100vh - 88px);
+    padding: 24px 32px;
+}
+
+@media (max-width: 768px) { .dash { padding: 16px; } }
+
+/* Header */
+.dash-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.dash-header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.dash-header-right {
+    display: flex;
+    gap: 8px;
+}
+
+.refresh-btn {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #64748b;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.refresh-btn:hover { border-color: #005f8f; color: #005f8f; }
+
+/* Stats Grid */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.stat-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.15s;
+}
+
+.stat-card:hover {
+    border-color: #005f8f;
+    box-shadow: 0 2px 8px rgba(0,95,143,0.1);
+    text-decoration: none;
+    color: inherit;
+}
+
+.stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+}
+
+.stat-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.stat-value.green { color: #059669; }
+.stat-value.red { color: #dc2626; }
+.stat-value.amber { color: #d97706; }
+.stat-value.blue { color: #005f8f; }
+
+.stat-sub {
+    font-size: 10px;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+
+/* Section Title */
+.section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 12px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.section-title i { color: #005f8f; }
+
+/* Charts Row */
+.charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+
+/* Card */
+.card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.card-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.card-link {
+    font-size: 11px;
+    color: #005f8f;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.card-link:hover { text-decoration: underline; }
+
+.card-body { padding: 12px 16px; }
+
+.chart-container {
+    position: relative;
+    height: 220px;
+}
+
+/* Quick Actions */
+.quick-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+
+.quick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #005f8f;
+    color: white;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.quick-btn:hover { background: #004d7a; color: white; text-decoration: none; }
+
+.quick-btn.sec {
+    background: white;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+}
+
+.quick-btn.sec:hover { border-color: #005f8f; color: #005f8f; }
+
+/* Content Grid */
+.content-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 1100px) { .content-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .content-grid { grid-template-columns: 1fr; } }
+
+/* List */
+.list { list-style: none; padding: 0; margin: 0; }
+
+.list-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f5f9;
+    gap: 10px;
+}
+
+.list-item:last-child { border-bottom: none; }
+
+.list-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.list-icon.blue { background: #dbeafe; color: #2563eb; }
+.list-icon.green { background: #dcfce7; color: #16a34a; }
+.list-icon.red { background: #fee2e2; color: #dc2626; }
+.list-icon.amber { background: #fef3c7; color: #d97706; }
+.list-icon.purple { background: #f3e8ff; color: #7c3aed; }
+
+.list-content { flex: 1; min-width: 0; }
+
+.list-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.list-desc {
+    font-size: 10px;
+    color: #64748b;
+    margin: 1px 0 0 0;
+}
+
+.list-meta { text-align: right; flex-shrink: 0; }
+
+.list-amount {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.list-date { font-size: 10px; color: #94a3b8; }
+
+/* Badge */
+.badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.badge.paid { background: #dcfce7; color: #16a34a; }
+.badge.pending { background: #fef3c7; color: #d97706; }
+.badge.cancelled { background: #fee2e2; color: #dc2626; }
+
+/* Empty & Loading */
+.empty { text-align: center; padding: 24px; color: #94a3b8; font-size: 12px; }
+
+.spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #e2e8f0;
+    border-top-color: #005f8f;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    margin: 0 auto;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading { display: flex; justify-content: center; padding: 24px; }
+
+/* Finance Summary */
+.finance-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 1000px) { .finance-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 500px) { .finance-grid { grid-template-columns: 1fr; } }
+
+.finance-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    border-left: 3px solid #005f8f;
+}
+
+.finance-card.green { border-left-color: #059669; }
+.finance-card.red { border-left-color: #dc2626; }
+.finance-card.amber { border-left-color: #d97706; }
+.finance-card.purple { border-left-color: #7c3aed; }
+
+.finance-label {
+    font-size: 11px;
+    color: #64748b;
+    margin-bottom: 4px;
+}
+
+.finance-value {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="dash">
+    <!-- Header -->
+    <div class="dash-header">
+        <h1>Tableau de bord</h1>
+        <div class="dash-header-right">
+            <button class="refresh-btn" onclick="refreshDashboard()">
+                <i class="bi bi-arrow-clockwise"></i> Actualiser
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Grid - Visible par tous -->
+    <div class="stats-grid">
+        <a href="/products" class="stat-card">
+            <div class="stat-label">Produits</div>
+            <div class="stat-value" id="total-products"><div class="spinner"></div></div>
+            <div class="stat-sub">en stock</div>
+        </a>
+        <a href="/clients" class="stat-card">
+            <div class="stat-label">Clients</div>
+            <div class="stat-value" id="active-customers"><div class="spinner"></div></div>
+            <div class="stat-sub">actifs (90j)</div>
+        </a>
+        <a href="/invoices" class="stat-card">
+            <div class="stat-label">En attente</div>
+            <div class="stat-value amber" id="pending-invoices"><div class="spinner"></div></div>
+            <div class="stat-sub">factures</div>
+        </a>
+        <a href="/products?filter=critical" class="stat-card">
+            <div class="stat-label">Stock critique</div>
+            <div class="stat-value red" id="critical-stock"><div class="spinner"></div></div>
+            <div class="stat-sub">alertes</div>
+        </a>
+        <a href="/products?filter=out" class="stat-card">
+            <div class="stat-label">Rupture</div>
+            <div class="stat-value red" id="out-of-stock"><div class="spinner"></div></div>
+            <div class="stat-sub">épuisés</div>
+        </a>
+        <a href="/quotations" class="stat-card admin-only" style="display:none;">
+            <div class="stat-label">Conversion</div>
+            <div class="stat-value blue" id="conversion-rate"><div class="spinner"></div></div>
+            <div class="stat-sub">devis → factures</div>
+        </a>
+    </div>
+
+    <!-- Cash Register Summary - Visible pour tous les utilisateurs -->
+    <div class="cash-register-section">
+        <h3 class="section-title"><i class="bi bi-cash-coin"></i> Caisse du Jour</h3>
+        <div class="finance-grid">
+            <div class="finance-card green">
+                <div class="finance-label">Paiements Reçus</div>
+                <div class="finance-value" id="cash-today-payments"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card">
+                <div class="finance-label">Entrées Bancaires</div>
+                <div class="finance-value" id="cash-today-entries"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card red">
+                <div class="finance-label">Sorties Bancaires</div>
+                <div class="finance-value" id="cash-today-exits"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card" id="cash-balance-card">
+                <div class="finance-label">Solde Caisse <span id="cash-status-badge"></span></div>
+                <div class="finance-value" id="cash-today-balance"><div class="spinner"></div></div>
+            </div>
+        </div>
+        <div class="quick-row" style="margin-top: -12px; margin-bottom: 24px;">
+            <a href="/cash-register" class="quick-btn"><i class="bi bi-calculator"></i> Voir la Caisse</a>
+            <a href="/daily-recap" class="quick-btn sec admin-only" style="display:none;"><i class="bi bi-journal-text"></i> Récap Quotidien</a>
+        </div>
+    </div>
+
+    <!-- Finance Summary - Admin only -->
+    <div class="admin-only" style="display:none;">
+        <h3 class="section-title"><i class="bi bi-wallet2"></i> Résumé financier (ce mois)</h3>
+        <div class="finance-grid">
+            <div class="finance-card green">
+                <div class="finance-label">CA Brut</div>
+                <div class="finance-value" id="monthly-revenue-gross"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card">
+                <div class="finance-label">CA Net</div>
+                <div class="finance-value" id="monthly-revenue"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card red">
+                <div class="finance-label">Impayés</div>
+                <div class="finance-value" id="unpaid-amount"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card purple">
+                <div class="finance-label">Panier moyen</div>
+                <div class="finance-value" id="avg-ticket"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <div class="finance-grid">
+            <div class="finance-card amber">
+                <div class="finance-label">Paiements fournisseurs</div>
+                <div class="finance-value" id="monthly-supplier-payments"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card amber">
+                <div class="finance-label">Achats quotidiens</div>
+                <div class="finance-value" id="monthly-daily-purchases"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card green">
+                <div class="finance-label">CA 30j (brut)</div>
+                <div class="finance-value" id="revenue-30d-gross"><div class="spinner"></div></div>
+            </div>
+            <div class="finance-card">
+                <div class="finance-label">Paiements 30j</div>
+                <div class="finance-value" id="supplier-payments-30d"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row - Admin only -->
+    <div class="charts-row admin-only" style="display:none;">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">CA (7 derniers jours)</h3>
+                <a href="/reports" class="card-link">Rapport →</a>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Ventes par catégorie</h3>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-row">
+        <a href="/products" class="quick-btn"><i class="bi bi-plus"></i> Produit</a>
+        <a href="/clients" class="quick-btn sec"><i class="bi bi-person-plus"></i> Client</a>
+        <a href="/quotations" class="quick-btn sec"><i class="bi bi-file-text"></i> Devis</a>
+        <a href="/invoices" class="quick-btn sec"><i class="bi bi-receipt"></i> Facture</a>
+        <a href="/scan" class="quick-btn sec"><i class="bi bi-upc-scan"></i> Scanner</a>
+        <a href="/stock-movements" class="quick-btn sec"><i class="bi bi-arrow-left-right"></i> Mouvement</a>
+        <a href="/suppliers" class="quick-btn sec admin-only" style="display:none;"><i class="bi bi-truck"></i> Fournisseur</a>
+        <a href="/debts" class="quick-btn sec admin-only" style="display:none;"><i class="bi bi-exclamation-triangle"></i> Créances</a>
+    </div>
+
+    <!-- Content Grid -->
+    <div class="content-grid">
+        <!-- Factures récentes -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Factures récentes</h3>
+                <a href="/invoices" class="card-link">Tout →</a>
+            </div>
+            <div class="card-body" id="recent-invoices">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <!-- Mouvements -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Mouvements stock</h3>
+                <a href="/stock-movements" class="card-link">Tout →</a>
+            </div>
+            <div class="card-body" id="recent-movements">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <!-- Top Produits -->
+        <div class="card admin-only" style="display:none;">
+            <div class="card-header">
+                <h3 class="card-title">Top produits (CA)</h3>
+                <a href="/reports" class="card-link">Rapport →</a>
+            </div>
+            <div class="card-body" id="top-products">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <!-- Méthodes de paiement -->
+        <div class="card admin-only" style="display:none;">
+            <div class="card-header">
+                <h3 class="card-title">Paiements (30j)</h3>
+            </div>
+            <div class="card-body" id="payment-methods">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let salesChart = null;
+let categoryChart = null;
+
+document.addEventListener('DOMContentLoaded', async function() {
+    if (window.authManager) {
+        try { await window.authManager.verifyAuth(); } catch(e) {}
+    }
+    showAdminElements();
+    loadDashboardData();
+});
+
+function showAdminElements() {
+    if (window.authManager && window.authManager.isAdmin()) {
+        document.querySelectorAll('.admin-only').forEach(el => el.style.display = '');
+    }
+}
+
+async function refreshDashboard() {
+    try {
+        await apiRequest('/api/dashboard/stats?force_refresh=true');
+        location.reload();
+    } catch(e) {
+        location.reload();
+    }
+}
+
+async function loadDashboardData() {
+    try {
+        const res = await apiRequest('/api/dashboard/stats?force_refresh=true');
+        const s = res.data || res || {};
+        
+        // Debug: log pour voir ce qui est reçu
+        console.log('Dashboard stats response:', s);
+        
+        // Vérifier si une erreur est retournée par le backend
+        if (s.error) {
+            console.error('Erreur backend:', s.error, s.error_detail);
+            // Afficher un message d'erreur sur le dashboard
+            document.querySelectorAll('.stat-value, .finance-value').forEach(el => {
+                if (el.querySelector('.spinner')) {
+                    el.innerHTML = '<span style="font-size:12px;color:#dc2626">Erreur</span>';
+                }
+            });
+            return;
+        }
+
+        // Stats de base
+        setText('total-products', formatNum(s.total_stock || 0));
+        setText('active-customers', formatNum(s.active_customers || 0));
+        setText('pending-invoices', s.pending_invoices || 0);
+        setText('critical-stock', s.critical_stock || 0);
+        setText('out-of-stock', s.out_of_stock || 0);
+        setText('conversion-rate', (s.conversion_rate || 0).toFixed(1) + '%');
+
+        // Finance
+        setText('monthly-revenue-gross', formatCFA(s.monthly_revenue_gross || 0));
+        setText('monthly-revenue', formatCFA(s.monthly_revenue || 0));
+        setText('unpaid-amount', formatCFA(s.unpaid_amount || 0));
+        setText('avg-ticket', formatCFA(s.avg_ticket || 0));
+        setText('monthly-supplier-payments', formatCFA(s.monthly_supplier_payments || 0));
+        setText('monthly-daily-purchases', formatCFA(s.monthly_daily_purchases || 0));
+        setText('revenue-30d-gross', formatCFA(s.revenue_30d_gross || 0));
+        setText('supplier-payments-30d', formatCFA(s.supplier_payments_30d || 0));
+        
+        // Caisse du jour (admin)
+        if (s.cash_register) {
+            setText('cash-today-payments', formatCFA(s.cash_register.today_payments || 0));
+            setText('cash-today-entries', formatCFA(s.cash_register.today_bank_entries || 0));
+            setText('cash-today-exits', formatCFA(s.cash_register.today_bank_exits || 0));
+            setText('cash-today-balance', formatCFA(s.cash_register.today_balance || 0));
+            
+            // Badge de statut de la caisse
+            const badgeEl = document.getElementById('cash-status-badge');
+            const cardEl = document.getElementById('cash-balance-card');
+            if (badgeEl && s.cash_register.status) {
+                if (s.cash_register.status.is_closed) {
+                    badgeEl.innerHTML = '<span class="badge paid" style="font-size:9px;margin-left:4px;">FERMÉE</span>';
+                    if (cardEl) cardEl.style.borderLeftColor = '#059669';
+                } else {
+                    badgeEl.innerHTML = '<span class="badge pending" style="font-size:9px;margin-left:4px;">OUVERTE</span>';
+                    if (cardEl) cardEl.style.borderLeftColor = '#d97706';
+                }
+            }
+        }
+
+        // Listes
+        await Promise.all([
+            loadInvoices(),
+            loadMovements()
+        ]);
+
+        // Admin data
+        loadTopProducts(s.top_products || []);
+        loadPaymentMethods(s.payment_methods || []);
+
+        // Charts (admin)
+        if (window.authManager && window.authManager.isAdmin()) {
+            loadCharts();
+        }
+    } catch(e) {
+        console.error('Dashboard error:', e);
+        // Afficher l'erreur sur le dashboard
+        document.querySelectorAll('.stat-value, .finance-value').forEach(el => {
+            if (el.querySelector('.spinner')) {
+                el.innerHTML = '<span style="font-size:12px;color:#dc2626">Erreur</span>';
+            }
+        });
+    }
+}
+
+function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+}
+
+function formatNum(n) { return new Intl.NumberFormat('fr-FR').format(n); }
+
+function formatCFA(n) {
+    return new Intl.NumberFormat('fr-FR', {
+        style: 'currency', currency: 'XOF',
+        minimumFractionDigits: 0, maximumFractionDigits: 0
+    }).format(n);
+}
+
+async function loadInvoices() {
+    try {
+        const res = await apiRequest('/api/dashboard/recent-invoices?limit=5');
+        const list = res.data || res || [];
+        const el = document.getElementById('recent-invoices');
+
+        if (!list.length) {
+            el.innerHTML = '<div class="empty">Aucune facture</div>';
+            return;
+        }
+
+        el.innerHTML = `<ul class="list">${list.map(inv => {
+            const status = translateStatus(inv.status);
+            const cls = getStatusClass(inv.status);
+            return `<li class="list-item">
+                <div class="list-icon blue"><i class="bi bi-receipt"></i></div>
+                <div class="list-content">
+                    <p class="list-title">${escapeHtml(inv.client_name || inv.invoice_number)}</p>
+                    <p class="list-desc">${inv.invoice_number}</p>
+                </div>
+                <div class="list-meta">
+                    <div class="list-amount">${formatCFA(inv.total || 0)}</div>
+                    <span class="badge ${cls}">${status}</span>
+                </div>
+            </li>`;
+        }).join('')}</ul>`;
+    } catch(e) {
+        document.getElementById('recent-invoices').innerHTML = '<div class="empty">Erreur</div>';
+    }
+}
+
+async function loadMovements() {
+    try {
+        const res = await apiRequest('/api/dashboard/recent-movements?limit=5');
+        const list = res.data || res || [];
+        const el = document.getElementById('recent-movements');
+
+        if (!list.length) {
+            el.innerHTML = '<div class="empty">Aucun mouvement</div>';
+            return;
+        }
+
+        el.innerHTML = `<ul class="list">${list.map(m => {
+            const isIn = m.movement_type === 'IN';
+            return `<li class="list-item">
+                <div class="list-icon ${isIn ? 'green' : 'red'}">
+                    <i class="bi bi-arrow-${isIn ? 'down' : 'up'}-circle"></i>
+                </div>
+                <div class="list-content">
+                    <p class="list-title">${isIn ? 'Entrée' : 'Sortie'} - ${m.quantity} unité${m.quantity > 1 ? 's' : ''}</p>
+                    <p class="list-desc">${escapeHtml(m.notes || '-')}</p>
+                </div>
+                <div class="list-meta">
+                    <div class="list-date">${m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : ''}</div>
+                </div>
+            </li>`;
+        }).join('')}</ul>`;
+    } catch(e) {
+        document.getElementById('recent-movements').innerHTML = '<div class="empty">Erreur</div>';
+    }
+}
+
+function loadTopProducts(products) {
+    const el = document.getElementById('top-products');
+    if (!el) return;
+
+    if (!products.length) {
+        el.innerHTML = '<div class="empty">Aucune donnée</div>';
+        return;
+    }
+
+    const colors = ['blue', 'green', 'amber', 'red', 'purple'];
+    el.innerHTML = `<ul class="list">${products.slice(0,5).map((p, i) => `
+        <li class="list-item">
+            <div class="list-icon ${colors[i % 5]}"><i class="bi bi-box"></i></div>
+            <div class="list-content">
+                <p class="list-title">${escapeHtml(p.name)}</p>
+            </div>
+            <div class="list-meta">
+                <div class="list-amount" style="color:#059669">${formatCFA(p.revenue)}</div>
+            </div>
+        </li>
+    `).join('')}</ul>`;
+}
+
+function loadPaymentMethods(methods) {
+    const el = document.getElementById('payment-methods');
+    if (!el) return;
+
+    if (!methods.length) {
+        el.innerHTML = '<div class="empty">Aucune donnée</div>';
+        return;
+    }
+
+    const total = methods.reduce((s, m) => s + (m.amount || 0), 0);
+    const colors = ['blue', 'green', 'amber', 'purple', 'red'];
+    
+    el.innerHTML = `<ul class="list">${methods.slice(0,5).map((m, i) => {
+        const pct = total > 0 ? Math.round((m.amount / total) * 100) : 0;
+        return `<li class="list-item">
+            <div class="list-icon ${colors[i % 5]}"><i class="bi bi-credit-card"></i></div>
+            <div class="list-content">
+                <p class="list-title">${escapeHtml(m.method)}</p>
+                <p class="list-desc">${pct}%</p>
+            </div>
+            <div class="list-meta">
+                <div class="list-amount">${formatCFA(m.amount)}</div>
+            </div>
+        </li>`;
+    }).join('')}</ul>`;
+}
+
+function getStatusClass(status) {
+    const s = String(status || '').toLowerCase();
+    if (s === 'paid' || s === 'payée' || s === 'payee') return 'paid';
+    if (s === 'cancelled' || s === 'annulée') return 'cancelled';
+    return 'pending';
+}
+
+async function loadCharts() {
+    await Promise.all([loadSalesChart(), loadCategoryChart()]);
+}
+
+async function loadSalesChart() {
+    try {
+        const res = await apiRequest('/api/dashboard/sales-trend?days=7');
+        const data = res.data || res || [];
+        const ctx = document.getElementById('salesChart');
+        if (!ctx) return;
+
+        if (salesChart) salesChart.destroy();
+
+        const labels = data.map(d => new Date(d.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }));
+        const values = data.map(d => d.revenue || 0);
+
+        salesChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'CA',
+                    data: values,
+                    borderColor: '#005f8f',
+                    backgroundColor: 'rgba(0, 95, 143, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 3,
+                    pointBackgroundColor: '#005f8f'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: { label: ctx => formatCFA(ctx.parsed.y) }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { callback: v => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(v) },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    } catch(e) {
+        console.error('Sales chart error:', e);
+    }
+}
+
+async function loadCategoryChart() {
+    try {
+        const res = await apiRequest('/api/dashboard/sales-by-category');
+        const data = res.data || res || [];
+        const ctx = document.getElementById('categoryChart');
+        if (!ctx) return;
+
+        if (categoryChart) categoryChart.destroy();
+
+        if (!data.length) {
+            ctx.parentElement.innerHTML = '<div class="empty">Aucune donnée</div>';
+            return;
+        }
+
+        const labels = data.map(d => d.category || 'Autre');
+        const values = data.map(d => d.revenue || 0);
+        const colors = ['#005f8f', '#059669', '#d97706', '#dc2626', '#7c3aed', '#64748b'];
+
+        categoryChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors.slice(0, data.length),
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '60%',
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { padding: 8, font: { size: 10 } }
+                    },
+                    tooltip: {
+                        callbacks: { label: ctx => `${ctx.label}: ${formatCFA(ctx.parsed)}` }
+                    }
+                }
+            }
+        });
+    } catch(e) {
+        console.error('Category chart error:', e);
+    }
+}
+
+setTimeout(showAdminElements, 200);
+</script>
+{% endblock %}

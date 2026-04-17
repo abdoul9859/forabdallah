@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block title %}WhatsApp - {{ super() }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    .wa-card {
+        max-width: 520px;
+        margin: 2rem auto;
+    }
+    .wa-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 50px;
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    .wa-status-badge.connected {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    .wa-status-badge.disconnected {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    .wa-status-badge.waiting {
+        background: #fef3c7;
+        color: #92400e;
+    }
+    .qr-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 280px;
+        background: #f9fafb;
+        border-radius: 12px;
+        border: 2px dashed #e5e7eb;
+    }
+    .qr-container img {
+        max-width: 260px;
+        border-radius: 8px;
+    }
+    .wa-info {
+        font-size: 0.85rem;
+        color: #6b7280;
+    }
+    .spin {
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+        100% { transform: rotate(360deg); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="wa-card">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-0 pt-4 pb-0 text-center">
+                <h4 class="mb-1"><i class="bi bi-whatsapp text-success"></i> WhatsApp</h4>
+                <p class="wa-info mb-3">Connexion WhatsApp pour l'envoi de factures et notifications</p>
+            </div>
+            <div class="card-body text-center px-4 pb-4">
+                <!-- Status -->
+                <div id="wa-status-area" class="mb-3">
+                    <span id="wa-badge" class="wa-status-badge waiting">
+                        <i class="bi bi-arrow-repeat spin"></i> Chargement...
+                    </span>
+                </div>
+
+                <!-- Connected info -->
+                <div id="wa-connected" class="d-none">
+                    <div class="alert alert-success border-0 py-2 mb-3">
+                        <i class="bi bi-check-circle-fill me-1"></i>
+                        <span id="wa-phone-display">Session active</span>
+                    </div>
+                    <button class="btn btn-outline-danger btn-sm" id="btn-logout">
+                        <i class="bi bi-box-arrow-right me-1"></i>Se deconnecter
+                    </button>
+                </div>
+
+                <!-- QR Code area -->
+                <div id="wa-qr-area" class="d-none">
+                    <p class="wa-info mb-2">Scannez le QR code avec WhatsApp sur votre telephone</p>
+                    <div class="qr-container mb-3" id="qr-box">
+                        <div class="text-muted">
+                            <i class="bi bi-arrow-repeat spin"></i> Generation du QR code...
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-center align-items-center gap-3 mb-2">
+                        <button class="btn btn-success btn-sm" id="btn-new-qr">
+                            <i class="bi bi-qr-code me-1"></i>Nouveau QR Code
+                        </button>
+                        <span class="wa-info" id="qr-countdown"></span>
+                    </div>
+                    <p class="wa-info"><i class="bi bi-info-circle me-1"></i>Le QR expire apres ~40s, cliquez sur "Nouveau QR Code" si besoin</p>
+                </div>
+
+                <!-- Error -->
+                <div id="wa-error" class="d-none">
+                    <div class="alert alert-danger border-0 py-2">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <span id="wa-error-text">Service indisponible</span>
+                    </div>
+                    <button class="btn btn-outline-primary btn-sm" id="btn-retry">
+                        <i class="bi bi-arrow-clockwise me-1"></i>Reessayer
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Debt Notifier Config -->
+        <div class="card shadow-sm border-0 mt-3">
+            <div class="card-header bg-white border-0 pt-3 pb-2">
+                <h6 class="mb-0"><i class="bi bi-bell text-warning"></i> Rappels automatiques de dettes</h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <div class="fw-semibold">Notifications actives</div>
+                        <small id="notif-status-label" class="text-muted">Chargement...</small>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="notif-toggle" role="switch" style="width:2.5em;height:1.3em;cursor:pointer;">
+                    </div>
+                </div>
+                <hr class="my-3">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold mb-1">Intervalle de verification</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" class="form-control" id="notif-interval-h" min="1" max="720" placeholder="ex: 6">
+                        <span class="input-group-text">heures</span>
+                    </div>
+                    <div class="form-text">Frequence a laquelle le systeme verifie les dettes en retard</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold mb-1">Delai entre deux rappels</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" class="form-control" id="notif-period-d" min="0" max="30" placeholder="ex: 3">
+                        <span class="input-group-text">jours</span>
+                    </div>
+                    <div class="form-text">Duree minimale avant de renvoyer un rappel au meme client</div>
+                </div>
+                <button class="btn btn-primary btn-sm w-100" id="btn-save-notif">
+                    <i class="bi bi-floppy me-1"></i>Enregistrer
+                </button>
+                <div id="notif-feedback" class="mt-2 d-none small"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const fetchOpts = { credentials: 'include' };
+
+    const badge = document.getElementById('wa-badge');
+    const connectedDiv = document.getElementById('wa-connected');
+    const qrArea = document.getElementById('wa-qr-area');
+    const qrBox = document.getElementById('qr-box');
+    const errorDiv = document.getElementById('wa-error');
+    const errorText = document.getElementById('wa-error-text');
+    const phoneDisplay = document.getElementById('wa-phone-display');
+    const btnLogout = document.getElementById('btn-logout');
+    const btnRetry = document.getElementById('btn-retry');
+    const btnNewQr = document.getElementById('btn-new-qr');
+    const qrCountdown = document.getElementById('qr-countdown');
+
+    let statusTimer = null;
+    let countdownTimer = null;
+    let qrSeconds = 0;
+    let hasQrDisplayed = false; // Track if we already loaded a QR
+
+    function hideAll() {
+        connectedDiv.classList.add('d-none');
+        qrArea.classList.add('d-none');
+        errorDiv.classList.add('d-none');
+    }
+
+    function setStatusPoll(ms) {
+        if (statusTimer) clearInterval(statusTimer);
+        statusTimer = setInterval(checkStatus, ms);
+    }
+
+    function startCountdown() {
+        qrSeconds = 40;
+        if (countdownTimer) clearInterval(countdownTimer);
+        qrCountdown.textContent = qrSeconds + 's';
+        qrCountdown.style.color = '#6b7280';
+        countdownTimer = setInterval(function() {
+            qrSeconds--;
+            if (qrSeconds <= 0) {
+                qrCountdown.textContent = 'Expire!';
+                qrCountdown.style.color = '#dc2626';
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+                // Auto-request new QR when expired
+                loadQr();
+            } else {
+                qrCountdown.style.color = qrSeconds <= 10 ? '#f59e0b' : '#6b7280';
+                qrCountdown.textContent = qrSeconds + 's';
+            }
+        }, 1000);
+    }
+
+    function stopCountdown() {
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        qrCountdown.textContent = '';
+    }
+
+    function showConnected(info) {
+        hideAll();
+        badge.className = 'wa-status-badge connected';
+        badge.innerHTML = '<i class="bi bi-check-circle-fill"></i> Connecte';
+        connectedDiv.classList.remove('d-none');
+        phoneDisplay.textContent = info || 'Session WhatsApp active';
+        stopCountdown();
+        hasQrDisplayed = false;
+        setStatusPoll(10000); // Slow poll when connected
+    }
+
+    function showQrArea() {
+        hideAll();
+        badge.className = 'wa-status-badge disconnected';
+        badge.innerHTML = '<i class="bi bi-x-circle-fill"></i> Deconnecte';
+        qrArea.classList.remove('d-none');
+    }
+
+    function showConnecting() {
+        // Keep QR visible but update badge to show we're connecting
+        badge.className = 'wa-status-badge waiting';
+        badge.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Connexion en cours...';
+    }
+
+    function showError(msg) {
+        hideAll();
+        badge.className = 'wa-status-badge disconnected';
+        badge.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> Erreur';
+        errorDiv.classList.remove('d-none');
+        errorText.textContent = msg || 'Service indisponible';
+        stopCountdown();
+        hasQrDisplayed = false;
+    }
+
+    // Load QR code ONCE by calling instance/connect
+    async function loadQr() {
+        qrBox.innerHTML = '<div class="text-muted"><i class="bi bi-arrow-repeat spin"></i> Generation du QR code...</div>';
+        btnNewQr.disabled = true;
+        btnNewQr.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i>Generation...';
+        stopCountdown();
+        try {
+            const resp = await fetch('/api/whatsapp/qr', fetchOpts);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            if (data.status === 'connected') {
+                showConnected();
+                return;
+            }
+            if (data.qr_code) {
+                let src = data.qr_code;
+                if (!src.startsWith('data:')) src = 'data:image/png;base64,' + src;
+                qrBox.innerHTML = '<img src="' + src + '" alt="QR Code WhatsApp">';
+                hasQrDisplayed = true;
+                startCountdown();
+            } else {
+                qrBox.innerHTML = '<div class="text-muted">En attente du QR code...</div>';
+            }
+        } catch(e) {
+            qrBox.innerHTML = '<div class="text-danger"><i class="bi bi-exclamation-triangle"></i> Erreur QR</div>';
+        }
+        btnNewQr.disabled = false;
+        btnNewQr.innerHTML = '<i class="bi bi-qr-code me-1"></i>Nouveau QR Code';
+    }
+
+    // STATUS-ONLY polling - never calls instance/connect
+    async function checkStatus() {
+        try {
+            const resp = await fetch('/api/whatsapp/status', fetchOpts);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            const state = data.state; // 'open', 'connecting', 'close'
+
+            if (state === 'open') {
+                showConnected('Instance: ' + (data.instance || ''));
+            } else if (state === 'connecting') {
+                // Baileys is negotiating (QR scanned or connection in progress)
+                // Keep showing QR area but update badge
+                if (!hasQrDisplayed) {
+                    showQrArea();
+                    loadQr();
+                } else {
+                    showConnecting();
+                }
+                setStatusPoll(2000); // Poll faster during connection
+            } else {
+                // 'close' or unknown - fully disconnected
+                if (!hasQrDisplayed) {
+                    showQrArea();
+                    loadQr(); // Load QR once
+                } else {
+                    // QR is already displayed, just make sure UI shows disconnected
+                    showQrArea();
+                }
+                setStatusPoll(3000);
+            }
+        } catch(e) {
+            showError('Impossible de joindre le service WhatsApp');
+            setStatusPoll(10000);
+        }
+    }
+
+    // New QR button - only manual trigger
+    btnNewQr.addEventListener('click', function() {
+        loadQr();
+    });
+
+    // Logout
+    btnLogout.addEventListener('click', async function() {
+        btnLogout.disabled = true;
+        btnLogout.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i>Deconnexion...';
+        try {
+            await fetch('/api/whatsapp/logout', { method: 'POST', credentials: 'include' });
+        } catch(e) {
+            console.error('Logout error:', e);
+        }
+        btnLogout.disabled = false;
+        btnLogout.innerHTML = '<i class="bi bi-box-arrow-right me-1"></i>Se deconnecter';
+        hasQrDisplayed = false;
+        checkStatus();
+    });
+
+    // Retry
+    btnRetry.addEventListener('click', function() {
+        hasQrDisplayed = false;
+        badge.className = 'wa-status-badge waiting';
+        badge.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Chargement...';
+        hideAll();
+        checkStatus();
+    });
+
+    // Start: check status once, then poll
+    checkStatus();
+    statusTimer = setInterval(checkStatus, 3000);
+
+    // ===== Rappels automatiques de dettes =====
+    const notifToggle = document.getElementById('notif-toggle');
+    const notifStatusLabel = document.getElementById('notif-status-label');
+    const notifIntervalH = document.getElementById('notif-interval-h');
+    const notifPeriodD = document.getElementById('notif-period-d');
+    const btnSaveNotif = document.getElementById('btn-save-notif');
+    const notifFeedback = document.getElementById('notif-feedback');
+
+    async function loadNotifConfig() {
+        try {
+            const resp = await fetch('/api/whatsapp/debt-notifier/config', fetchOpts);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const cfg = await resp.json();
+            notifToggle.checked = cfg.enabled;
+            updateNotifLabel(cfg.enabled);
+            notifIntervalH.value = Math.round(cfg.interval_seconds / 3600);
+            notifPeriodD.value = cfg.period_days;
+        } catch(e) {
+            notifStatusLabel.textContent = 'Erreur de chargement';
+        }
+    }
+
+    function updateNotifLabel(active) {
+        notifStatusLabel.textContent = active ? 'Active' : 'Inactive';
+        notifStatusLabel.style.color = active ? '#065f46' : '#991b1b';
+    }
+
+    notifToggle.addEventListener('change', function() {
+        updateNotifLabel(notifToggle.checked);
+    });
+
+    function showNotifFeedback(msg, success) {
+        notifFeedback.textContent = msg;
+        notifFeedback.className = 'mt-2 small ' + (success ? 'text-success' : 'text-danger');
+        notifFeedback.classList.remove('d-none');
+        setTimeout(() => notifFeedback.classList.add('d-none'), 3000);
+    }
+
+    btnSaveNotif.addEventListener('click', async function() {
+        const hours = parseInt(notifIntervalH.value);
+        const days = parseInt(notifPeriodD.value);
+        if (!hours || hours < 1) { showNotifFeedback('Intervalle invalide (minimum 1 heure)', false); return; }
+        if (isNaN(days) || days < 0) { showNotifFeedback('Delai invalide (minimum 0 jours)', false); return; }
+        btnSaveNotif.disabled = true;
+        btnSaveNotif.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i>Enregistrement...';
+        try {
+            const resp = await fetch('/api/whatsapp/debt-notifier/config', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled: notifToggle.checked, interval_seconds: hours * 3600, period_days: days }),
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            showNotifFeedback('Configuration enregistree', true);
+        } catch(e) {
+            showNotifFeedback('Erreur lors de la sauvegarde', false);
+        }
+        btnSaveNotif.disabled = false;
+        btnSaveNotif.innerHTML = '<i class="bi bi-floppy me-1"></i>Enregistrer';
+    });
+
+    loadNotifConfig();
+})();
+</script>
+{% endblock %}

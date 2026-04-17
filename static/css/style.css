@@ -1,0 +1,132 @@
+/* Nitec - Style minimaliste basé sur Bootstrap avec thème bleu */
+
+:root {
+    /* Couleurs Nitec (bleu du logo) */
+    --nitek-primary: #005f8f;
+    --nitek-primary-dark: #004d7a;
+    --nitek-primary-light: #e8f4f8;
+}
+
+/* Police Inter pour cohérence */
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Boutons primaires en bleu Nitec */
+.btn-primary {
+    background-color: var(--nitek-primary);
+    border-color: var(--nitek-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--nitek-primary-dark);
+    border-color: var(--nitek-primary-dark);
+}
+
+.btn-outline-primary {
+    color: var(--nitek-primary);
+    border-color: var(--nitek-primary);
+}
+
+.btn-outline-primary:hover {
+    background-color: var(--nitek-primary);
+    border-color: var(--nitek-primary);
+}
+
+/* Liens en bleu Nitec */
+a {
+    color: var(--nitek-primary);
+}
+
+a:hover {
+    color: var(--nitek-primary-dark);
+}
+
+/* Nav links actifs */
+.nav-link.active,
+.navbar-nav .nav-link.active {
+    color: var(--nitek-primary) !important;
+}
+
+/* Focus states */
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--nitek-primary);
+    box-shadow: 0 0 0 0.25rem rgba(0, 95, 143, 0.25);
+}
+
+/* Badges et backgrounds */
+.bg-primary {
+    background-color: var(--nitek-primary) !important;
+}
+
+.text-primary {
+    color: var(--nitek-primary) !important;
+}
+
+/* Bordures */
+.border-primary {
+    border-color: var(--nitek-primary) !important;
+}
+
+/* Tables - style Bootstrap standard */
+.table thead th {
+    font-weight: 600;
+    border-bottom-width: 2px;
+}
+
+/* Cards - style Bootstrap standard avec légère ombre */
+.card {
+    border: 1px solid rgba(0, 0, 0, 0.125);
+    border-radius: 0.375rem;
+}
+
+/* Pagination */
+.page-link {
+    color: var(--nitek-primary);
+}
+
+.page-item.active .page-link {
+    background-color: var(--nitek-primary);
+    border-color: var(--nitek-primary);
+}
+
+/* Dropdown */
+.dropdown-item.active,
+.dropdown-item:active {
+    background-color: var(--nitek-primary);
+}
+
+/* Progress bars */
+.progress-bar {
+    background-color: var(--nitek-primary);
+}
+
+/* List group */
+.list-group-item.active {
+    background-color: var(--nitek-primary);
+    border-color: var(--nitek-primary);
+}
+
+/* Arrival color indicator */
+.arrival-color-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    vertical-align: middle;
+    border: 1px solid rgba(0,0,0,0.1);
+}
+
+/* Arrival receive item sections */
+.arrival-receive-item {
+    border-left: 4px solid var(--nitek-primary);
+    padding: 0.75rem;
+    background: #fff;
+    transition: border-color 0.2s;
+}
+
+.arrival-receive-item:hover {
+    background: #f8f9fa;
+}

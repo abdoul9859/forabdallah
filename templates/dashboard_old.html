@@ -1,0 +1,744 @@
+{% extends "base.html" %}
+
+{% block title %}Tableau de bord - POWERCLASSS{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/dashboard-modern.css?v={{ ASSET_VERSION() }}">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-modern">
+    <!-- Header -->
+    <div class="dashboard-header">
+        <h1 class="dashboard-title">Analytics</h1>
+        <div class="date-range-picker" id="dateRangePicker">
+            <i class="bi bi-calendar3"></i>
+            <span id="dateRangeText">Ce mois</span>
+            <i class="bi bi-chevron-down"></i>
+        </div>
+    </div>
+
+    <!-- KPI Cards Row 1 -->
+    <div class="kpi-grid">
+        <!-- Produits -->
+        <a href="/products" class="kpi-card">
+            <div class="kpi-card-header">
+                <span class="kpi-card-label">Produits</span>
+                <div class="kpi-card-icon primary">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+            </div>
+            <div class="kpi-card-value" id="total-products">
+                <div class="spinner-modern"></div>
+            </div>
+            <span class="kpi-card-change positive" id="products-change">
+                <i class="bi bi-arrow-up"></i> en stock
+            </span>
+        </a>
+
+        <!-- Factures en attente -->
+        <a href="/invoices" class="kpi-card">
+            <div class="kpi-card-header">
+                <span class="kpi-card-label">En attente</span>
+                <div class="kpi-card-icon warning">
+                    <i class="bi bi-receipt"></i>
+                </div>
+            </div>
+            <div class="kpi-card-value" id="pending-invoices">
+                <div class="spinner-modern"></div>
+            </div>
+            <span class="kpi-card-change neutral">
+                factures à traiter
+            </span>
+        </a>
+
+        <!-- Clients avec mini donut -->
+        <a href="/clients" class="kpi-card kpi-card-with-chart">
+            <div class="kpi-content">
+                <span class="kpi-card-label">Clients</span>
+                <div class="kpi-card-value" id="active-customers">
+                    <div class="spinner-modern"></div>
+                </div>
+                <div class="donut-legend" id="clients-legend">
+                    <div class="donut-legend-item">
+                        <span class="donut-legend-color" style="background: #fbbf24;"></span>
+                        <span>Actifs (90j)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-chart">
+                <canvas id="clientsDonut"></canvas>
+            </div>
+        </a>
+
+        <!-- Alertes Stock -->
+        <a href="/products" class="kpi-card kpi-card-with-chart">
+            <div class="kpi-content">
+                <span class="kpi-card-label">Alertes Stock</span>
+                <div class="kpi-card-value" id="critical-stock">
+                    <div class="spinner-modern"></div>
+                </div>
+                <div class="donut-legend" id="stock-legend">
+                    <div class="donut-legend-item">
+                        <span class="donut-legend-color" style="background: #4361ee;"></span>
+                        <span id="out-of-stock-label">0 épuisés</span>
+                    </div>
+                    <div class="donut-legend-item">
+                        <span class="donut-legend-color" style="background: #f59e0b;"></span>
+                        <span>critiques</span>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-chart">
+                <canvas id="stockDonut"></canvas>
+            </div>
+        </a>
+    </div>
+
+    <!-- Financial Stats Row -->
+    <div class="stats-row admin-only" style="display: none;">
+        <div class="mini-stat-card">
+            <div class="mini-stat-icon" style="background: rgba(16, 185, 129, 0.1); color: #10b981;">
+                <i class="bi bi-currency-dollar"></i>
+            </div>
+            <div class="mini-stat-content">
+                <div class="mini-stat-label">CA Mensuel</div>
+                <div class="mini-stat-value" id="monthly-revenue">
+                    <div class="spinner-modern"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mini-stat-card">
+            <div class="mini-stat-icon" style="background: rgba(67, 97, 238, 0.1); color: #4361ee;">
+                <i class="bi bi-graph-up"></i>
+            </div>
+            <div class="mini-stat-content">
+                <div class="mini-stat-label">Revenus</div>
+                <div class="mini-stat-value" id="monthly-revenue-gross">
+                    <div class="spinner-modern"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Charts Grid -->
+    <div class="dashboard-grid">
+        <!-- Sales Dynamics Chart -->
+        <div class="dash-card admin-only" style="display: none;">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-bar-chart-fill me-2"></i>Dynamique des ventes</h3>
+                <span class="dash-card-action">7 derniers jours</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="salesTrendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Paid Invoices & Funds -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-wallet2 me-2"></i>Encaissements</h3>
+            </div>
+            <div class="stats-row" style="margin-bottom: 0;">
+                <div class="mini-stat-card" style="box-shadow: none; background: #f8f9fb;">
+                    <div class="mini-stat-icon" style="background: rgba(139, 92, 246, 0.1); color: #8b5cf6;">
+                        <i class="bi bi-receipt-cutoff"></i>
+                    </div>
+                    <div class="mini-stat-content">
+                        <div class="mini-stat-label">Factures payées</div>
+                        <div class="mini-stat-value" style="font-size: 20px;" id="paid-invoices-amount">-</div>
+                    </div>
+                    <div class="mini-stat-progress">
+                        <svg class="mini-stat-progress-ring" width="56" height="56" viewBox="0 0 56 56">
+                            <circle cx="28" cy="28" r="24" fill="none" stroke="#e5e7eb" stroke-width="4" />
+                            <circle cx="28" cy="28" r="24" fill="none" stroke="#8b5cf6" stroke-width="4"
+                                stroke-dasharray="151" stroke-dashoffset="30" stroke-linecap="round" />
+                        </svg>
+                        <span class="mini-stat-progress-text positive" id="paid-progress">+15%</span>
+                    </div>
+                </div>
+
+                <div class="mini-stat-card admin-only" style="box-shadow: none; background: #f8f9fb; display: none;">
+                    <div class="mini-stat-icon" style="background: rgba(16, 185, 129, 0.1); color: #10b981;">
+                        <i class="bi bi-cash-stack"></i>
+                    </div>
+                    <div class="mini-stat-content">
+                        <div class="mini-stat-label">Fonds reçus</div>
+                        <div class="mini-stat-value" style="font-size: 20px;" id="funds-received">-</div>
+                    </div>
+                    <div class="mini-stat-progress">
+                        <svg class="mini-stat-progress-ring" width="56" height="56" viewBox="0 0 56 56">
+                            <circle cx="28" cy="28" r="24" fill="none" stroke="#e5e7eb" stroke-width="4" />
+                            <circle cx="28" cy="28" r="24" fill="none" stroke="#10b981" stroke-width="4"
+                                stroke-dasharray="151" stroke-dashoffset="15" stroke-linecap="round" />
+                        </svg>
+                        <span class="mini-stat-progress-text positive" id="funds-progress">+59%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Second Row: Category Chart + Recent Invoices -->
+    <div class="dashboard-grid">
+        <!-- Category Pie Chart -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-pie-chart-fill me-2"></i>Ventes par catégorie</h3>
+            </div>
+            <div class="chart-container small">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Recent Invoices Table -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-receipt me-2"></i>Factures récentes</h3>
+                <a href="/invoices" class="dash-card-action">Voir tout <i class="bi bi-arrow-right"></i></a>
+            </div>
+            <div id="recent-invoices">
+                <div class="empty-state">
+                    <div class="spinner-modern mx-auto"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Third Row: Quick Actions + Recent Movements -->
+    <div class="dashboard-grid">
+        <!-- Quick Actions -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-lightning-fill me-2"></i>Actions rapides</h3>
+            </div>
+            <div class="quick-actions">
+                <a href="/products" class="quick-action-btn">
+                    <i class="bi bi-plus-circle"></i> Nouveau produit
+                </a>
+                <a href="/clients" class="quick-action-btn secondary">
+                    <i class="bi bi-person-plus"></i> Nouveau client
+                </a>
+                <a href="/quotations" class="quick-action-btn secondary">
+                    <i class="bi bi-file-earmark-text"></i> Nouveau devis
+                </a>
+                <a href="/scan" class="quick-action-btn secondary">
+                    <i class="bi bi-qr-code-scan"></i> Scanner
+                </a>
+            </div>
+        </div>
+
+        <!-- Recent Movements -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-arrow-left-right me-2"></i>Mouvements récents</h3>
+                <a href="/stock-movements" class="dash-card-action">Voir tout <i class="bi bi-arrow-right"></i></a>
+            </div>
+            <div id="recent-movements">
+                <div class="empty-state">
+                    <div class="spinner-modern mx-auto"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Row: Payment Methods + Top Products -->
+    <div class="dashboard-grid admin-only" style="display: none;">
+        <!-- Payment Methods -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-credit-card me-2"></i>Répartition paiements</h3>
+            </div>
+            <div id="payment-methods-chart">
+                <div class="empty-state">
+                    <div class="spinner-modern mx-auto"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Products -->
+        <div class="dash-card">
+            <div class="dash-card-header">
+                <h3 class="dash-card-title"><i class="bi bi-trophy me-2"></i>Top produits (CA)</h3>
+            </div>
+            <div id="top-products">
+                <div class="empty-state">
+                    <div class="spinner-modern mx-auto"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Row: Additional Stats -->
+    <div class="kpi-grid admin-only" style="display: none;">
+        <!-- Unpaid Amount -->
+        <a href="/debts" class="kpi-card">
+            <div class="kpi-card-header">
+                <span class="kpi-card-label">Montant impayé</span>
+                <div class="kpi-card-icon danger">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+            </div>
+            <div class="kpi-card-value" id="unpaid-amount">
+                <div class="spinner-modern"></div>
+            </div>
+        </a>
+
+        <!-- Average Ticket -->
+        <a href="/reports" class="kpi-card">
+            <div class="kpi-card-header">
+                <span class="kpi-card-label">Panier moyen</span>
+                <div class="kpi-card-icon info">
+                    <i class="bi bi-bag"></i>
+                </div>
+            </div>
+            <div class="kpi-card-value" id="avg-ticket">
+                <div class="spinner-modern"></div>
+            </div>
+        </a>
+
+        <!-- Conversion Rate -->
+        <a href="/quotations" class="kpi-card">
+            <div class="kpi-card-header">
+                <span class="kpi-card-label">Taux conversion</span>
+                <div class="kpi-card-icon purple">
+                    <i class="bi bi-percent"></i>
+                </div>
+            </div>
+            <div class="kpi-card-value" id="quotes-conv">
+                <div class="spinner-modern"></div>
+            </div>
+        </a>
+
+        <!-- Supplier Payments -->
+        <a href="/supplier-invoices" class="kpi-card">
+            <div class="kpi-card-header">
+                <span class="kpi-card-label">Paiements fournisseurs</span>
+                <div class="kpi-card-icon warning">
+                    <i class="bi bi-truck"></i>
+                </div>
+            </div>
+            <div class="kpi-card-value" id="monthly-supplier-payments">
+                <div class="spinner-modern"></div>
+            </div>
+        </a>
+    </div>
+
+    <!-- Hidden elements for compatibility -->
+    <span id="out-of-stock" style="display:none;"></span>
+    <span id="monthly-daily-purchases" style="display:none;"></span>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    let salesTrendChart = null;
+    let categoryChart = null;
+    let clientsDonutChart = null;
+    let stockDonutChart = null;
+
+    document.addEventListener('DOMContentLoaded', async function () {
+        if (window.authManager) {
+            try {
+                await window.authManager.verifyAuth();
+            } catch (error) {
+                console.error('Erreur auth:', error);
+            }
+        }
+        loadDashboardData();
+    });
+
+    async function loadDashboardData() {
+        try {
+            const dashboardResponse = await apiRequest('/api/dashboard/stats');
+            const stats = dashboardResponse.data || {};
+
+            // KPI Cards
+            document.getElementById('total-products').textContent = formatNumber(stats.total_stock || 0);
+            document.getElementById('pending-invoices').textContent = stats.pending_invoices || 0;
+            document.getElementById('active-customers').textContent = formatNumber(stats.active_customers || 0);
+            document.getElementById('critical-stock').textContent = stats.critical_stock || 0;
+            document.getElementById('out-of-stock').textContent = stats.out_of_stock || 0;
+            document.getElementById('out-of-stock-label').textContent = `${stats.out_of_stock || 0} épuisés`;
+
+            // Financial stats
+            document.getElementById('monthly-revenue').textContent = formatCFA(stats.monthly_revenue || 0);
+            document.getElementById('monthly-revenue-gross').textContent = formatCFA(stats.monthly_revenue_gross || 0);
+            document.getElementById('unpaid-amount').textContent = formatCFA(stats.unpaid_amount || 0);
+            document.getElementById('avg-ticket').textContent = formatCFA(stats.avg_ticket || 0);
+            document.getElementById('quotes-conv').textContent = `${(stats.conversion_rate || 0).toFixed(1)}%`;
+            document.getElementById('monthly-supplier-payments').textContent = formatCFA(stats.monthly_supplier_payments || 0);
+            document.getElementById('monthly-daily-purchases').textContent = formatCFA(stats.monthly_daily_purchases || 0);
+
+            // Paid invoices
+            document.getElementById('paid-invoices-amount').textContent = formatCFA(stats.monthly_revenue || 0);
+            document.getElementById('funds-received').textContent = formatCFA(stats.monthly_revenue_gross || 0);
+
+            // Payment methods
+            renderPaymentMethods(stats.payment_methods || []);
+
+            // Top products
+            renderTopProducts(stats.top_products || []);
+
+            // Load mini donuts
+            renderClientsDonut(stats.active_customers || 0, stats.total_clients || stats.active_customers || 1);
+            renderStockDonut(stats.critical_stock || 0, stats.out_of_stock || 0, stats.total_stock || 1);
+
+            // Load lists and charts in parallel
+            await Promise.all([
+                loadRecentMovements(),
+                loadRecentInvoices(),
+                loadSalesTrendChart(),
+                loadCategoryChart()
+            ]);
+
+        } catch (error) {
+            console.error('Erreur dashboard:', error);
+            showAlert('Erreur lors du chargement', 'warning');
+            setDefaultValues();
+        }
+    }
+
+    function formatNumber(n) {
+        return new Intl.NumberFormat('fr-FR').format(n);
+    }
+
+    function formatCFA(n) {
+        return new Intl.NumberFormat('fr-FR', {
+            style: 'currency',
+            currency: 'XOF',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0
+        }).format(n);
+    }
+
+    function setDefaultValues() {
+        document.getElementById('total-products').textContent = '0';
+        document.getElementById('pending-invoices').textContent = '0';
+        document.getElementById('active-customers').textContent = '0';
+        document.getElementById('critical-stock').textContent = '0';
+        document.getElementById('monthly-revenue').textContent = '0 F CFA';
+        document.getElementById('monthly-revenue-gross').textContent = '0 F CFA';
+        document.getElementById('unpaid-amount').textContent = '0 F CFA';
+        document.getElementById('avg-ticket').textContent = '0 F CFA';
+        document.getElementById('quotes-conv').textContent = '0.0%';
+    }
+
+    function renderClientsDonut(active, total) {
+        const ctx = document.getElementById('clientsDonut');
+        if (!ctx) return;
+        if (clientsDonutChart) clientsDonutChart.destroy();
+
+        const inactive = Math.max(0, total - active);
+        clientsDonutChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Actifs', 'Inactifs'],
+                datasets: [{
+                    data: [active, inactive],
+                    backgroundColor: ['#fbbf24', '#e5e7eb'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: '70%',
+                plugins: { legend: { display: false }, tooltip: { enabled: false } }
+            }
+        });
+    }
+
+    function renderStockDonut(critical, outOfStock, total) {
+        const ctx = document.getElementById('stockDonut');
+        if (!ctx) return;
+        if (stockDonutChart) stockDonutChart.destroy();
+
+        const ok = Math.max(0, total - critical - outOfStock);
+        stockDonutChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['OK', 'Critique', 'Épuisé'],
+                datasets: [{
+                    data: [ok, critical, outOfStock],
+                    backgroundColor: ['#4361ee', '#f59e0b', '#ef4444'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: '70%',
+                plugins: { legend: { display: false }, tooltip: { enabled: false } }
+            }
+        });
+    }
+
+    function renderPaymentMethods(methods) {
+        const container = document.getElementById('payment-methods-chart');
+        if (!container) return;
+
+        const total = methods.reduce((s, x) => s + (x.amount || 0), 0);
+        if (methods.length === 0) {
+            container.innerHTML = '<div class="empty-state"><p>Aucune donnée</p></div>';
+            return;
+        }
+
+        container.innerHTML = `<ul class="list-modern">
+            ${methods.map(x => `
+                <li class="list-modern-item">
+                    <div class="list-modern-item-left">
+                        <div class="list-modern-icon" style="background: rgba(67, 97, 238, 0.1); color: #4361ee;">
+                            <i class="bi bi-credit-card"></i>
+                        </div>
+                        <div class="list-modern-content">
+                            <h6>${escapeHtml(x.method)}</h6>
+                            <span>${total ? Math.round((x.amount / total) * 100) : 0}%</span>
+                        </div>
+                    </div>
+                    <span style="font-weight: 600;">${formatCFA(x.amount)}</span>
+                </li>
+            `).join('')}
+        </ul>`;
+    }
+
+    function renderTopProducts(products) {
+        const container = document.getElementById('top-products');
+        if (!container) return;
+
+        if (products.length === 0) {
+            container.innerHTML = '<div class="empty-state"><p>Aucune donnée</p></div>';
+            return;
+        }
+
+        const colors = ['#4361ee', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444'];
+        container.innerHTML = `<ul class="list-modern">
+            ${products.slice(0, 5).map((p, i) => `
+                <li class="list-modern-item">
+                    <div class="list-modern-item-left">
+                        <div class="list-modern-icon" style="background: ${colors[i]}22; color: ${colors[i]};">
+                            <i class="bi bi-box"></i>
+                        </div>
+                        <div class="list-modern-content">
+                            <h6>${escapeHtml(p.name)}</h6>
+                        </div>
+                    </div>
+                    <span style="font-weight: 600; color: #10b981;">${formatCFA(p.revenue)}</span>
+                </li>
+            `).join('')}
+        </ul>`;
+    }
+
+    async function loadRecentMovements() {
+        try {
+            const response = await apiRequest('/api/dashboard/recent-movements?limit=5');
+            const movements = response.data || [];
+            const container = document.getElementById('recent-movements');
+
+            if (movements.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="bi bi-inbox"></i><p>Aucun mouvement</p></div>';
+                return;
+            }
+
+            container.innerHTML = `<ul class="list-modern">
+                ${movements.map(m => `
+                    <li class="list-modern-item">
+                        <div class="list-modern-item-left">
+                            <div class="list-modern-icon ${m.movement_type === 'IN' ? 'in' : 'out'}">
+                                <i class="bi bi-arrow-${m.movement_type === 'IN' ? 'down' : 'up'}-circle"></i>
+                            </div>
+                            <div class="list-modern-content">
+                                <h6>${m.movement_type === 'IN' ? 'Entrée' : 'Sortie'} - ${m.quantity} unités</h6>
+                                <span>${escapeHtml(m.notes || 'Aucune note')}</span>
+                            </div>
+                        </div>
+                        <span class="list-modern-date">${m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : ''}</span>
+                    </li>
+                `).join('')}
+            </ul>`;
+        } catch (error) {
+            document.getElementById('recent-movements').innerHTML = '<div class="empty-state"><p class="text-danger">Erreur</p></div>';
+        }
+    }
+
+    async function loadRecentInvoices() {
+        try {
+            const response = await apiRequest('/api/dashboard/recent-invoices?limit=5');
+            const invoices = response.data || [];
+            const container = document.getElementById('recent-invoices');
+
+            if (invoices.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="bi bi-inbox"></i><p>Aucune facture</p></div>';
+                return;
+            }
+
+            const avatarColors = ['', 'green', 'yellow', 'red', 'blue'];
+            container.innerHTML = `<table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Date</th>
+                        <th>Statut</th>
+                        <th>Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${invoices.map((inv, i) => {
+                const status = translateStatus(inv.status);
+                const statusClass = getStatusClass(inv.status);
+                const initial = (inv.client_name || inv.invoice_number || 'F').charAt(0).toUpperCase();
+                return `
+                            <tr>
+                                <td>
+                                    <div class="client-cell">
+                                        <div class="client-avatar ${avatarColors[i % 5]}">${initial}</div>
+                                        <span>${escapeHtml(inv.client_name || inv.invoice_number)}</span>
+                                    </div>
+                                </td>
+                                <td>${inv.date ? new Date(inv.date).toLocaleDateString('fr-FR') : '-'}</td>
+                                <td><span class="status-badge ${statusClass}">${status}</span></td>
+                                <td><strong>${formatCFA(inv.total || 0)}</strong></td>
+                            </tr>
+                        `;
+            }).join('')}
+                </tbody>
+            </table>`;
+        } catch (error) {
+            document.getElementById('recent-invoices').innerHTML = '<div class="empty-state"><p class="text-danger">Erreur</p></div>';
+        }
+    }
+
+    function getStatusClass(status) {
+        const s = String(status || '').toLowerCase();
+        if (s === 'paid' || s === 'payée' || s === 'payee') return 'paid';
+        if (s === 'cancelled' || s === 'annulée') return 'cancelled';
+        if (s === 'pending' || s === 'en attente') return 'pending';
+        return 'processed';
+    }
+
+    async function loadSalesTrendChart() {
+        try {
+            const response = await apiRequest('/api/dashboard/sales-trend?days=7');
+            const data = response.data || [];
+            const ctx = document.getElementById('salesTrendChart');
+            if (!ctx) return;
+
+            if (salesTrendChart) salesTrendChart.destroy();
+
+            const labels = data.map(d => new Date(d.date).toLocaleDateString('fr-FR', { weekday: 'short' }));
+            const revenues = data.map(d => d.revenue || 0);
+
+            salesTrendChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'CA',
+                        data: revenues,
+                        backgroundColor: '#4361ee',
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => formatCFA(ctx.parsed.y)
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: v => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(v)
+                            },
+                            grid: { color: '#f3f4f6' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        } catch (error) {
+            console.error('Erreur graphique ventes:', error);
+        }
+    }
+
+    async function loadCategoryChart() {
+        try {
+            const response = await apiRequest('/api/dashboard/sales-by-category');
+            const data = response.data || [];
+            const ctx = document.getElementById('categoryChart');
+            if (!ctx) return;
+
+            if (categoryChart) categoryChart.destroy();
+
+            if (data.length === 0) {
+                ctx.parentElement.innerHTML = '<div class="empty-state"><p>Aucune donnée</p></div>';
+                return;
+            }
+
+            const labels = data.map(d => d.category || 'Autre');
+            const revenues = data.map(d => d.revenue || 0);
+            const colors = ['#4361ee', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#6b7280'];
+
+            categoryChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: revenues,
+                        backgroundColor: colors.slice(0, data.length),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { padding: 16, font: { size: 12 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.label}: ${formatCFA(ctx.parsed)}`
+                            }
+                        }
+                    }
+                }
+            });
+        } catch (error) {
+            console.error('Erreur graphique catégories:', error);
+        }
+    }
+
+    // Admin elements visibility
+    let adminElementsShown = false;
+    function showAdminElements() {
+        if (adminElementsShown) return;
+        if (window.authManager && window.authManager.isAdmin()) {
+            document.querySelectorAll('.admin-only').forEach(el => {
+                if (el.style.display === 'none') el.style.display = '';
+            });
+            adminElementsShown = true;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        showAdminElements();
+        setTimeout(showAdminElements, 100);
+        setTimeout(showAdminElements, 500);
+    });
+</script>
+{% endblock %}

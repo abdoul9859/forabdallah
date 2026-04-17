@@ -1,0 +1,980 @@
+{% extends "base.html" %}
+
+{% block title %}Arrivages - {{ _app_name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">
+                <i class="bi bi-truck me-2"></i>Arrivages
+            </h1>
+            <button class="btn btn-primary" onclick="openArrivalModal()">
+                <i class="bi bi-plus-circle me-2"></i>Nouvel Arrivage
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Statistiques -->
+<div class="row mb-4">
+    <div class="col-md-3 col-6 mb-2">
+        <div class="card shadow-sm h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Arrivages</div>
+                <div class="h5 mb-0 fw-bold" id="statTotal">0</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6 mb-2">
+        <div class="card shadow-sm h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">En attente</div>
+                <div class="h5 mb-0 fw-bold" id="statPending">0</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6 mb-2">
+        <div class="card shadow-sm h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Partiel</div>
+                <div class="h5 mb-0 fw-bold" id="statPartial">0</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6 mb-2">
+        <div class="card shadow-sm h-100 py-2">
+            <div class="card-body">
+                <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Receptionne</div>
+                <div class="h5 mb-0 fw-bold" id="statReceived">0</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtres -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Recherche</label>
+                <input type="text" class="form-control form-control-sm" id="filterSearch" placeholder="Reference..." oninput="loadArrivals()">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Statut</label>
+                <select class="form-select form-select-sm" id="filterStatus" onchange="loadArrivals()">
+                    <option value="">Tous</option>
+                    <option value="pending">En attente</option>
+                    <option value="partial">Partiel</option>
+                    <option value="received">Receptionne</option>
+                    <option value="cancelled">Annule</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Fournisseur</label>
+                <select class="form-select form-select-sm" id="filterSupplier" onchange="loadArrivals()">
+                    <option value="">Tous</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Du</label>
+                <input type="date" class="form-control form-control-sm" id="filterStartDate" onchange="loadArrivals()">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Au</label>
+                <input type="date" class="form-control form-control-sm" id="filterEndDate" onchange="loadArrivals()">
+            </div>
+            <div class="col-md-1">
+                <button class="btn btn-outline-secondary btn-sm w-100" onclick="resetFilters()">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tableau des arrivages -->
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Reference</th>
+                        <th>Fournisseur</th>
+                        <th>Date</th>
+                        <th>Produits</th>
+                        <th>Attendu</th>
+                        <th>Recu</th>
+                        <th>Cout Total</th>
+                        <th>Statut</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="arrivalsTableBody">
+                    <tr><td colspan="9" class="text-center py-4 text-muted">Chargement...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Pagination -->
+<div class="d-flex justify-content-between align-items-center mt-3">
+    <div class="text-muted small" id="paginationInfo"></div>
+    <nav>
+        <ul class="pagination pagination-sm mb-0" id="paginationNav"></ul>
+    </nav>
+</div>
+
+<!-- Modal Arrivage (Create/Edit) -->
+<div class="modal fade" id="arrivalModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="arrivalModalTitle">Nouvel Arrivage</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editArrivalId">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Reference</label>
+                        <input type="text" class="form-control" id="arrivalReference" placeholder="Auto-genere si vide">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Fournisseur</label>
+                        <select class="form-select" id="arrivalSupplier">
+                            <option value="">-- Aucun --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Date d'arrivage</label>
+                        <input type="datetime-local" class="form-control" id="arrivalDate">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Statut</label>
+                        <select class="form-select" id="arrivalStatus">
+                            <option value="pending">En attente</option>
+                            <option value="received">Receptionne</option>
+                            <option value="partial">Partiel</option>
+                            <option value="cancelled">Annule</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" id="arrivalNotes" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="alert alert-info mt-3 mb-0">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Les produits sont lies aux arrivages directement depuis la page <strong>Produits</strong> lors de la creation ou l'import des variantes.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <button type="button" class="btn btn-primary" onclick="saveArrival()" id="btnSaveArrival">
+                    <i class="bi bi-check-circle me-1"></i>Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detail / Reception Arrivage -->
+<div class="modal fade" id="arrivalDetailModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detailTitle">Detail Arrivage</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detailBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <button type="button" class="btn btn-success" id="btnReceiveArrival" onclick="receiveArrivalWithVariants()">
+                    <i class="bi bi-check2-all me-1"></i>Receptionner
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Quick Create Product -->
+<div class="modal fade" id="quickCreateProductModal" tabindex="-1" data-bs-backdrop="static" style="z-index:1070">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Nouveau Produit Rapide</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Nom du produit <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="qcProductName" required>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Prix de vente</label>
+                        <input type="number" class="form-control" id="qcProductPrice" min="0" step="1" value="0">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Prix d'achat</label>
+                        <input type="number" class="form-control" id="qcProductPurchasePrice" min="0" step="1" value="0">
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Categorie</label>
+                        <select class="form-select" id="qcProductCategory">
+                            <option value="">-- Aucune --</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Marque</label>
+                        <input type="text" class="form-control" id="qcProductBrand">
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Modele</label>
+                        <input type="text" class="form-control" id="qcProductModel">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Etat</label>
+                        <select class="form-select" id="qcProductCondition">
+                            <option value="neuf">Neuf</option>
+                            <option value="occasion">Occasion</option>
+                            <option value="venant">Venant</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="qcHasUniqueSerial" checked>
+                    <label class="form-check-label" for="qcHasUniqueSerial">Produit avec IMEI / numero de serie unique</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" onclick="saveQuickProduct()" id="btnSaveQuickProduct">
+                    <i class="bi bi-check-circle me-1"></i>Creer et ajouter
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const API = '/api/arrivals';
+const token = localStorage.getItem('token') || document.cookie.replace(/(?:(?:^|.*;\s*)access_token\s*=\s*([^;]*).*$)|^.*$/, "$1");
+const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+
+let currentPage = 1;
+let arrivalItems = []; // Items in the modal form
+let allProducts = [];
+let allSuppliers = [];
+let allCategories = [];
+let categoryAttributesCache = {};
+let currentDetailArrival = null;
+
+// ===================== INIT =====================
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadSuppliers();
+    loadProducts();
+    loadCategories();
+    loadArrivals();
+    loadStats();
+    // Set default date
+    const now = new Date();
+    document.getElementById('arrivalDate').value = now.toISOString().slice(0, 16);
+});
+
+async function apiFetch(url, options = {}) {
+    options.headers = { ...headers, ...(options.headers || {}) };
+    const res = await fetch(url, options);
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Erreur ${res.status}`);
+    }
+    return res.json();
+}
+
+// ===================== DATA LOADING =====================
+
+async function loadSuppliers() {
+    try {
+        const data = await apiFetch('/api/suppliers/');
+        allSuppliers = Array.isArray(data) ? data : (data.suppliers || []);
+        const opts = allSuppliers.map(s => `<option value="${s.supplier_id}">${s.name}</option>`).join('');
+        document.getElementById('arrivalSupplier').innerHTML = '<option value="">-- Aucun --</option>' + opts;
+        document.getElementById('filterSupplier').innerHTML = '<option value="">Tous</option>' + opts;
+    } catch (e) { console.error('Erreur chargement fournisseurs:', e); }
+}
+
+async function loadProducts() {
+    try {
+        const data = await apiFetch('/api/products/');
+        allProducts = Array.isArray(data) ? data : (data.products || []);
+        refreshProductSelect();
+    } catch (e) { console.error('Erreur chargement produits:', e); }
+}
+
+function refreshProductSelect() {
+    const opts = allProducts.map(p => `<option value="${p.product_id}">${p.name}${p.barcode ? ' [' + p.barcode + ']' : ''}</option>`).join('');
+    document.getElementById('itemProductSelect').innerHTML = '<option value="">-- Choisir un produit --</option>' + opts;
+}
+
+async function loadCategories() {
+    try {
+        allCategories = await apiFetch('/api/products/categories');
+        const sel = document.getElementById('qcProductCategory');
+        sel.innerHTML = '<option value="">-- Aucune --</option>' +
+            allCategories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+    } catch (e) { console.error('Erreur chargement categories:', e); }
+}
+
+async function loadCategoryAttributes(categoryName) {
+    if (!categoryName) return [];
+    if (categoryAttributesCache[categoryName]) return categoryAttributesCache[categoryName];
+    try {
+        const cat = allCategories.find(c => c.name === categoryName);
+        if (!cat) return [];
+        const attrs = await apiFetch(`/api/products/categories/${cat.category_id}/attributes`);
+        categoryAttributesCache[categoryName] = attrs;
+        return attrs;
+    } catch (e) { console.error('Erreur chargement attributs:', e); return []; }
+}
+
+async function loadStats() {
+    try {
+        const data = await apiFetch(`${API}/stats`);
+        document.getElementById('statTotal').textContent = data.total || 0;
+        document.getElementById('statPending').textContent = data.pending || 0;
+        document.getElementById('statPartial').textContent = data.partial || 0;
+        document.getElementById('statReceived').textContent = data.received || 0;
+    } catch (e) { console.error('Erreur stats:', e); }
+}
+
+async function loadArrivals() {
+    const params = new URLSearchParams({ page: currentPage, per_page: 20 });
+    const search = document.getElementById('filterSearch').value;
+    const status = document.getElementById('filterStatus').value;
+    const supplier = document.getElementById('filterSupplier').value;
+    const startDate = document.getElementById('filterStartDate').value;
+    const endDate = document.getElementById('filterEndDate').value;
+
+    if (search) params.set('search', search);
+    if (status) params.set('status', status);
+    if (supplier) params.set('supplier_id', supplier);
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
+
+    try {
+        const data = await apiFetch(`${API}/?${params}`);
+        renderArrivals(data.arrivals || []);
+        renderPagination(data.total || 0, data.page || 1, data.per_page || 20);
+    } catch (e) {
+        document.getElementById('arrivalsTableBody').innerHTML =
+            `<tr><td colspan="9" class="text-center text-danger py-4">${e.message}</td></tr>`;
+    }
+}
+
+function resetFilters() {
+    document.getElementById('filterSearch').value = '';
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterSupplier').value = '';
+    document.getElementById('filterStartDate').value = '';
+    document.getElementById('filterEndDate').value = '';
+    currentPage = 1;
+    loadArrivals();
+}
+
+// ===================== RENDERING =====================
+
+function statusBadge(status) {
+    const map = {
+        pending: '<span class="badge bg-warning text-dark">En attente</span>',
+        received: '<span class="badge bg-success">Receptionne</span>',
+        partial: '<span class="badge bg-info">Partiel</span>',
+        cancelled: '<span class="badge bg-secondary">Annule</span>',
+    };
+    return map[status] || `<span class="badge bg-light text-dark">${status}</span>`;
+}
+
+function formatNumber(n) {
+    return (n || 0).toLocaleString('fr-FR');
+}
+
+function formatDate(d) {
+    if (!d) return '-';
+    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function renderArrivals(arrivals) {
+    const tbody = document.getElementById('arrivalsTableBody');
+    if (!arrivals.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">Aucun arrivage trouve</td></tr>';
+        return;
+    }
+    tbody.innerHTML = arrivals.map(a => `
+        <tr style="cursor:pointer" ondblclick="viewArrival(${a.arrival_id})">
+            <td>
+                ${a.color ? `<span class="arrival-color-dot me-2" style="background:${a.color}"></span>` : ''}
+                <strong>${a.reference}</strong>
+            </td>
+            <td>${a.supplier_name || '-'}</td>
+            <td>${formatDate(a.arrival_date)}</td>
+            <td>${a.items_count || 0}</td>
+            <td>${formatNumber(a.total_expected)}</td>
+            <td>${formatNumber(a.total_received)}</td>
+            <td class="fw-bold">${formatNumber(a.total_cost)} F</td>
+            <td>${statusBadge(a.status)}</td>
+            <td class="text-end">
+                <button class="btn btn-sm btn-outline-primary me-1" onclick="viewArrival(${a.arrival_id})" title="Detail">
+                    <i class="bi bi-eye"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-secondary me-1" onclick="editArrival(${a.arrival_id})" title="Modifier">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                ${a.status !== 'received' ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteArrival(${a.arrival_id})" title="Supprimer">
+                    <i class="bi bi-trash"></i>
+                </button>` : ''}
+            </td>
+        </tr>
+    `).join('');
+}
+
+function renderPagination(total, page, perPage) {
+    const totalPages = Math.ceil(total / perPage);
+    const start = (page - 1) * perPage + 1;
+    const end = Math.min(page * perPage, total);
+    document.getElementById('paginationInfo').textContent = total > 0 ? `${start}-${end} sur ${total}` : '';
+
+    const nav = document.getElementById('paginationNav');
+    if (totalPages <= 1) { nav.innerHTML = ''; return; }
+
+    let html = '';
+    html += `<li class="page-item ${page <= 1 ? 'disabled' : ''}"><a class="page-link" href="#" onclick="goToPage(${page - 1});return false;">&laquo;</a></li>`;
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || Math.abs(i - page) <= 2) {
+            html += `<li class="page-item ${i === page ? 'active' : ''}"><a class="page-link" href="#" onclick="goToPage(${i});return false;">${i}</a></li>`;
+        } else if (Math.abs(i - page) === 3) {
+            html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+    }
+    html += `<li class="page-item ${page >= totalPages ? 'disabled' : ''}"><a class="page-link" href="#" onclick="goToPage(${page + 1});return false;">&raquo;</a></li>`;
+    nav.innerHTML = html;
+}
+
+function goToPage(p) { currentPage = p; loadArrivals(); }
+
+// ===================== MODAL - CREATE/EDIT =====================
+
+function openArrivalModal() {
+    document.getElementById('editArrivalId').value = '';
+    document.getElementById('arrivalModalTitle').textContent = 'Nouvel Arrivage';
+    document.getElementById('arrivalReference').value = '';
+    document.getElementById('arrivalSupplier').value = '';
+    const now = new Date();
+    document.getElementById('arrivalDate').value = now.toISOString().slice(0, 16);
+    document.getElementById('arrivalStatus').value = 'pending';
+    document.getElementById('arrivalNotes').value = '';
+    new bootstrap.Modal(document.getElementById('arrivalModal')).show();
+}
+
+async function editArrival(id) {
+    try {
+        const a = await apiFetch(`${API}/${id}`);
+        document.getElementById('editArrivalId').value = a.arrival_id;
+        document.getElementById('arrivalModalTitle').textContent = `Modifier ${a.reference}`;
+        document.getElementById('arrivalReference').value = a.reference;
+        document.getElementById('arrivalSupplier').value = a.supplier_id || '';
+        document.getElementById('arrivalDate').value = a.arrival_date ? new Date(a.arrival_date).toISOString().slice(0, 16) : '';
+        document.getElementById('arrivalStatus').value = a.status;
+        document.getElementById('arrivalNotes').value = a.notes || '';
+        new bootstrap.Modal(document.getElementById('arrivalModal')).show();
+    } catch (e) { alert('Erreur: ' + e.message); }
+}
+
+function addArrivalItem() {
+    const sel = document.getElementById('itemProductSelect');
+    const productId = parseInt(sel.value);
+    if (!productId) { alert('Veuillez selectionner un produit'); return; }
+
+    const product = allProducts.find(p => p.product_id === productId);
+    if (!product) return;
+
+    // Check duplicate
+    if (arrivalItems.find(i => i.product_id === productId)) {
+        alert('Ce produit est deja dans la liste');
+        return;
+    }
+
+    arrivalItems.push({
+        product_id: productId,
+        product_name: product.name,
+        quantity_expected: parseInt(document.getElementById('itemQtyExpected').value) || 0,
+        quantity_received: parseInt(document.getElementById('itemQtyReceived').value) || 0,
+        unit_purchase_price: parseFloat(document.getElementById('itemPrice').value) || 0,
+    });
+
+    // Reset inputs
+    sel.value = '';
+    document.getElementById('itemQtyExpected').value = '0';
+    document.getElementById('itemQtyReceived').value = '0';
+    document.getElementById('itemPrice').value = '0';
+
+    renderArrivalItems();
+}
+
+function removeArrivalItem(index) {
+    arrivalItems.splice(index, 1);
+    renderArrivalItems();
+}
+
+function renderArrivalItems() {
+    const tbody = document.getElementById('arrivalItemsBody');
+    if (!arrivalItems.length) {
+        tbody.innerHTML = '<tr id="noItemsRow"><td colspan="6" class="text-center text-muted py-3">Aucun produit ajoute</td></tr>';
+        document.getElementById('totalExpected').textContent = '0';
+        document.getElementById('totalReceived').textContent = '0';
+        document.getElementById('totalCost').textContent = '0';
+        return;
+    }
+
+    let totalExp = 0, totalRec = 0, totalCost = 0;
+    tbody.innerHTML = arrivalItems.map((item, i) => {
+        const subtotal = (item.quantity_received || 0) * (item.unit_purchase_price || 0);
+        totalExp += item.quantity_expected || 0;
+        totalRec += item.quantity_received || 0;
+        totalCost += subtotal;
+        return `
+            <tr>
+                <td>${item.product_name}</td>
+                <td class="text-center">
+                    <input type="number" class="form-control form-control-sm text-center" value="${item.quantity_expected}" min="0"
+                        onchange="updateItem(${i}, 'quantity_expected', this.value)" style="width:80px;margin:auto">
+                </td>
+                <td class="text-center">
+                    <input type="number" class="form-control form-control-sm text-center" value="${item.quantity_received}" min="0"
+                        onchange="updateItem(${i}, 'quantity_received', this.value)" style="width:80px;margin:auto">
+                </td>
+                <td class="text-end">
+                    <input type="number" class="form-control form-control-sm text-end" value="${item.unit_purchase_price}" min="0" step="1"
+                        onchange="updateItem(${i}, 'unit_purchase_price', this.value)" style="width:100px;margin-left:auto">
+                </td>
+                <td class="text-end">${formatNumber(subtotal)} F</td>
+                <td class="text-center">
+                    <button class="btn btn-sm btn-outline-danger" onclick="removeArrivalItem(${i})">
+                        <i class="bi bi-x"></i>
+                    </button>
+                </td>
+            </tr>`;
+    }).join('');
+
+    document.getElementById('totalExpected').textContent = formatNumber(totalExp);
+    document.getElementById('totalReceived').textContent = formatNumber(totalRec);
+    document.getElementById('totalCost').textContent = formatNumber(totalCost) + ' F';
+}
+
+function updateItem(index, field, value) {
+    arrivalItems[index][field] = parseFloat(value) || 0;
+    renderArrivalItems();
+}
+
+async function saveArrival() {
+    const editId = document.getElementById('editArrivalId').value;
+    const arrivalDate = document.getElementById('arrivalDate').value;
+    if (!arrivalDate) { alert('Veuillez saisir une date'); return; }
+
+    const btn = document.getElementById('btnSaveArrival');
+    btn.disabled = true;
+
+    try {
+        if (editId) {
+            await apiFetch(`${API}/${editId}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    reference: document.getElementById('arrivalReference').value || null,
+                    supplier_id: parseInt(document.getElementById('arrivalSupplier').value) || null,
+                    arrival_date: arrivalDate,
+                    status: document.getElementById('arrivalStatus').value,
+                    notes: document.getElementById('arrivalNotes').value || null,
+                }),
+            });
+        } else {
+            await apiFetch(API + '/', {
+                method: 'POST',
+                body: JSON.stringify({
+                    reference: document.getElementById('arrivalReference').value || null,
+                    supplier_id: parseInt(document.getElementById('arrivalSupplier').value) || null,
+                    arrival_date: arrivalDate,
+                    status: document.getElementById('arrivalStatus').value,
+                    notes: document.getElementById('arrivalNotes').value || null,
+                    items: [],
+                }),
+            });
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('arrivalModal'))?.hide();
+        loadArrivals();
+        loadStats();
+    } catch (e) {
+        alert('Erreur: ' + e.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// ===================== QUICK CREATE PRODUCT =====================
+
+function openQuickCreateProduct() {
+    document.getElementById('qcProductName').value = '';
+    document.getElementById('qcProductPrice').value = '0';
+    document.getElementById('qcProductPurchasePrice').value = '0';
+    document.getElementById('qcProductCategory').value = '';
+    document.getElementById('qcProductBrand').value = '';
+    document.getElementById('qcProductModel').value = '';
+    document.getElementById('qcProductCondition').value = 'neuf';
+    document.getElementById('qcHasUniqueSerial').checked = true;
+    new bootstrap.Modal(document.getElementById('quickCreateProductModal')).show();
+}
+
+async function saveQuickProduct() {
+    const name = document.getElementById('qcProductName').value.trim();
+    if (!name) { alert('Le nom du produit est requis'); return; }
+
+    const btn = document.getElementById('btnSaveQuickProduct');
+    btn.disabled = true;
+
+    try {
+        const product = await apiFetch('/api/products/quick-create', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: name,
+                price: parseFloat(document.getElementById('qcProductPrice').value) || 0,
+                purchase_price: parseFloat(document.getElementById('qcProductPurchasePrice').value) || 0,
+                category: document.getElementById('qcProductCategory').value || null,
+                brand: document.getElementById('qcProductBrand').value.trim() || null,
+                model: document.getElementById('qcProductModel').value.trim() || null,
+                condition: document.getElementById('qcProductCondition').value || 'neuf',
+                has_unique_serial: document.getElementById('qcHasUniqueSerial').checked,
+            }),
+        });
+
+        // Add to allProducts list and refresh select
+        allProducts.push(product);
+        refreshProductSelect();
+
+        // Auto-select the new product
+        document.getElementById('itemProductSelect').value = product.product_id;
+
+        bootstrap.Modal.getInstance(document.getElementById('quickCreateProductModal'))?.hide();
+
+        if (typeof showSuccess === 'function') {
+            showSuccess(`Produit "${product.name}" cree avec succes`);
+        }
+    } catch (e) {
+        alert('Erreur: ' + e.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// ===================== VIEW / DETAIL / RECEPTION =====================
+
+async function viewArrival(id) {
+    try {
+        const a = await apiFetch(`${API}/${id}`);
+        currentDetailArrival = a;
+
+        document.getElementById('detailTitle').innerHTML =
+            `${a.color ? `<span class="arrival-color-dot me-2" style="background:${a.color}"></span>` : ''}Arrivage ${a.reference}`;
+
+        const btnReceive = document.getElementById('btnReceiveArrival');
+        btnReceive.style.display = (a.status === 'received' || a.status === 'cancelled') ? 'none' : '';
+
+        const canReceive = a.status !== 'received' && a.status !== 'cancelled';
+
+        let html = `
+            <div class="row mb-3">
+                <div class="col-md-4"><strong>Reference:</strong> ${a.reference}</div>
+                <div class="col-md-4"><strong>Fournisseur:</strong> ${a.supplier_name || '-'}</div>
+                <div class="col-md-4"><strong>Date:</strong> ${formatDate(a.arrival_date)}</div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-4"><strong>Statut:</strong> ${statusBadge(a.status)}</div>
+                <div class="col-md-4"><strong>Cout total:</strong> ${formatNumber(a.total_cost)} F</div>
+                <div class="col-md-4"><strong>Cree le:</strong> ${formatDate(a.created_at)}</div>
+            </div>
+            ${a.notes ? `<div class="mb-3"><strong>Notes:</strong> ${a.notes}</div>` : ''}
+            <hr>
+            <h6 class="fw-bold mb-3">Produits (${(a.items || []).length})</h6>`;
+
+        // Render each item - with IMEI input for serial products if can receive
+        for (let idx = 0; idx < (a.items || []).length; idx++) {
+            const item = a.items[idx];
+            const subtotal = (item.quantity_received || 0) * (item.unit_purchase_price || 0);
+            const diff = (item.quantity_received || 0) - (item.quantity_expected || 0);
+            const diffClass = diff < 0 ? 'text-danger' : (diff > 0 ? 'text-success' : '');
+            const hasSerial = item.has_unique_serial;
+            const remaining = (item.quantity_expected || 0) - (item.quantity_received || 0);
+
+            html += `
+            <div class="arrival-receive-item rounded mb-3" ${item.has_unique_serial && a.color ? `style="border-left-color:${a.color}"` : ''}>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>${item.product_name || 'N/A'}</strong>
+                        ${hasSerial ? '<span class="badge bg-primary ms-2">IMEI</span>' : ''}
+                    </div>
+                    <div class="text-muted small">
+                        Attendu: <strong>${item.quantity_expected}</strong> |
+                        Deja recu: <strong>${item.quantity_received}</strong>
+                        ${diff !== 0 ? `| Ecart: <span class="${diffClass} fw-bold">${diff > 0 ? '+' : ''}${diff}</span>` : ''}
+                        | Sous-total: <strong>${formatNumber(subtotal)} F</strong>
+                    </div>
+                </div>`;
+
+            // Show IMEI input zone if product has serial and can receive
+            if (canReceive && hasSerial && remaining > 0) {
+                html += `
+                <div class="mt-3 p-3 bg-light rounded" id="receiveZone_${idx}">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-bold">
+                                <i class="bi bi-upc-scan me-1"></i>IMEI / Numeros de serie
+                                <span class="text-muted">(${remaining} restant${remaining > 1 ? 's' : ''} a recevoir)</span>
+                            </label>
+                            <textarea class="form-control font-monospace" id="imeiInput_${idx}" rows="5"
+                                placeholder="Collez les IMEI ici, un par ligne..."></textarea>
+                            <div class="form-text" id="imeiCount_${idx}">0 IMEI saisi(s)</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-2">
+                                <label class="form-label small">Code-barres</label>
+                                <select class="form-select form-select-sm" id="barcodeMode_${idx}">
+                                    <option value="none">Ne pas generer</option>
+                                    <option value="auto">Generer automatiquement</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">Etat</label>
+                                <select class="form-select form-select-sm" id="conditionSelect_${idx}">
+                                    <option value="">Heriter du produit</option>
+                                    <option value="neuf">Neuf</option>
+                                    <option value="occasion">Occasion</option>
+                                    <option value="venant">Venant</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">Prix achat unitaire</label>
+                                <input type="number" class="form-control form-control-sm" id="unitPrice_${idx}"
+                                    value="${item.unit_purchase_price || 0}" min="0" step="1">
+                            </div>
+                            <div id="catAttrs_${idx}"></div>
+                        </div>
+                    </div>
+                </div>`;
+            } else if (canReceive && !hasSerial && remaining > 0) {
+                // Simple quantity input for non-serial products
+                html += `
+                <div class="mt-3 p-3 bg-light rounded" id="receiveZone_${idx}">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Quantite recue</label>
+                            <input type="number" class="form-control form-control-sm" id="simpleQty_${idx}"
+                                min="0" value="0" placeholder="Quantite...">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Prix achat unitaire</label>
+                            <input type="number" class="form-control form-control-sm" id="simplePrice_${idx}"
+                                value="${item.unit_purchase_price || 0}" min="0" step="1">
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            html += `</div>`; // Close .arrival-receive-item
+        }
+
+        document.getElementById('detailBody').innerHTML = html;
+
+        // Setup IMEI count watchers
+        for (let idx = 0; idx < (a.items || []).length; idx++) {
+            const textarea = document.getElementById(`imeiInput_${idx}`);
+            if (textarea) {
+                textarea.addEventListener('input', () => {
+                    const count = textarea.value.split('\n').filter(l => l.trim()).length;
+                    document.getElementById(`imeiCount_${idx}`).textContent = `${count} IMEI saisi(s)`;
+                });
+            }
+        }
+
+        // Load category attributes for serial products
+        for (let idx = 0; idx < (a.items || []).length; idx++) {
+            const item = a.items[idx];
+            if (item.has_unique_serial && item.product_category) {
+                loadAndRenderCategoryAttributes(idx, item.product_category);
+            }
+        }
+
+        new bootstrap.Modal(document.getElementById('arrivalDetailModal')).show();
+    } catch (e) { alert('Erreur: ' + e.message); }
+}
+
+async function loadAndRenderCategoryAttributes(idx, categoryName) {
+    const container = document.getElementById(`catAttrs_${idx}`);
+    if (!container) return;
+
+    const attrs = await loadCategoryAttributes(categoryName);
+    if (!attrs.length) return;
+
+    let html = '<label class="form-label small fw-bold mt-1">Attributs</label>';
+    for (const attr of attrs) {
+        const values = (attr.values || []);
+        if (values.length > 0) {
+            html += `
+                <div class="mb-1">
+                    <label class="form-label small mb-0">${attr.name}</label>
+                    <select class="form-select form-select-sm" data-attr-name="${attr.name}" data-item-idx="${idx}">
+                        <option value="">--</option>
+                        ${values.map(v => `<option value="${v.value}">${v.value}</option>`).join('')}
+                    </select>
+                </div>`;
+        } else {
+            html += `
+                <div class="mb-1">
+                    <label class="form-label small mb-0">${attr.name}</label>
+                    <input type="text" class="form-control form-control-sm" data-attr-name="${attr.name}" data-item-idx="${idx}">
+                </div>`;
+        }
+    }
+    container.innerHTML = html;
+}
+
+// ===================== RECEIVE WITH VARIANTS =====================
+
+async function receiveArrivalWithVariants() {
+    if (!currentDetailArrival) return;
+    const a = currentDetailArrival;
+
+    // Collect data from all items
+    const variantItems = [];
+    const simpleItems = [];
+    let totalImeis = 0;
+    let totalSimple = 0;
+
+    for (let idx = 0; idx < (a.items || []).length; idx++) {
+        const item = a.items[idx];
+        const remaining = (item.quantity_expected || 0) - (item.quantity_received || 0);
+        if (remaining <= 0) continue;
+
+        if (item.has_unique_serial) {
+            const textarea = document.getElementById(`imeiInput_${idx}`);
+            if (!textarea) continue;
+            const imeis = textarea.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            if (!imeis.length) continue;
+
+            const barcodeMode = document.getElementById(`barcodeMode_${idx}`)?.value || 'none';
+            const condition = document.getElementById(`conditionSelect_${idx}`)?.value || null;
+            const unitPrice = parseFloat(document.getElementById(`unitPrice_${idx}`)?.value) || null;
+
+            // Collect category attributes
+            const attributes = [];
+            const attrInputs = document.querySelectorAll(`[data-item-idx="${idx}"][data-attr-name]`);
+            attrInputs.forEach(input => {
+                const val = (input.value || '').trim();
+                if (val) {
+                    attributes.push({
+                        attribute_name: input.getAttribute('data-attr-name'),
+                        attribute_value: val,
+                    });
+                }
+            });
+
+            variantItems.push({
+                arrival_item_id: item.arrival_item_id,
+                imeis: imeis,
+                barcode_mode: barcodeMode,
+                condition: condition || null,
+                unit_purchase_price: unitPrice,
+                attributes: attributes,
+            });
+            totalImeis += imeis.length;
+        } else {
+            const qtyInput = document.getElementById(`simpleQty_${idx}`);
+            if (!qtyInput) continue;
+            const qty = parseInt(qtyInput.value) || 0;
+            if (qty <= 0) continue;
+
+            const price = parseFloat(document.getElementById(`simplePrice_${idx}`)?.value) || null;
+
+            simpleItems.push({
+                product_id: item.product_id,
+                quantity_received: qty,
+                unit_purchase_price: price,
+            });
+            totalSimple += qty;
+        }
+    }
+
+    if (!variantItems.length && !simpleItems.length) {
+        alert('Aucune donnee de reception saisie.\nPour les produits IMEI, collez les numeros de serie.\nPour les autres, saisissez la quantite.');
+        return;
+    }
+
+    // Confirmation
+    let msg = `Receptionner l'arrivage ${a.reference} ?\n\n`;
+    if (totalImeis > 0) msg += `- ${totalImeis} variante(s) IMEI a creer\n`;
+    if (totalSimple > 0) msg += `- ${totalSimple} unite(s) simple(s)\n`;
+    msg += '\nCela mettra a jour le stock des produits.';
+
+    if (!confirm(msg)) return;
+
+    const btn = document.getElementById('btnReceiveArrival');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Reception en cours...';
+
+    try {
+        await apiFetch(`${API}/${a.arrival_id}/receive-with-variants`, {
+            method: 'POST',
+            body: JSON.stringify({
+                items: variantItems,
+                simple_items: simpleItems,
+            }),
+        });
+
+        bootstrap.Modal.getInstance(document.getElementById('arrivalDetailModal'))?.hide();
+        loadArrivals();
+        loadStats();
+
+        if (typeof showSuccess === 'function') {
+            showSuccess('Arrivage receptionne avec succes !');
+        } else {
+            alert('Arrivage receptionne avec succes !');
+        }
+    } catch (e) {
+        alert('Erreur de reception:\n' + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Receptionner';
+    }
+}
+
+// ===================== DELETE =====================
+
+async function deleteArrival(id) {
+    if (!confirm('Supprimer cet arrivage ?')) return;
+    try {
+        await apiFetch(`${API}/${id}`, { method: 'DELETE' });
+        loadArrivals();
+        loadStats();
+    } catch (e) { alert('Erreur: ' + e.message); }
+}
+</script>
+{% endblock %}

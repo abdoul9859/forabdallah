@@ -1,0 +1,73 @@
+# Docker Compose configuration for Nitek
+# Note: 'version' is obsolete in recent Docker Compose versions
+
+services:
+
+  app:
+    image: nitek-app
+    container_name: nitek_app
+    environment:
+      DATABASE_URL: postgresql://dokploy:IL8C0FbF4ceboYBuhqYEFk0zRHp9trC4@dokploy-postgres:5432/nitek_db
+      DB_SSLMODE: disable
+      TZ: Africa/Dakar
+      HOST: 0.0.0.0
+      PORT: "8000"
+      RELOAD: "false"
+      INIT_DB_ON_STARTUP: "false"
+      SEED_DEFAULT_DATA: "false"
+      ENABLE_MIGRATIONS_WORKER: "false"
+      ASSET_VERSION: v4.1.0-arrivals
+      ACCESS_TOKEN_EXPIRE_MINUTES: "1440"
+      GOOGLE_SHEETS_CREDENTIALS_PATH: /app/credentials/symbolic-folio-470422-v3-71562b79a03f.json
+      GOOGLE_SHEETS_SPREADSHEET_ID: 1VHMujdZw-iPs28pz1rC9Ol72T9l9YTW6Wr9j5ujEsXQ
+      GOOGLE_SHEETS_WORKSHEET_NAME: Les produits
+      GOOGLE_SHEETS_AUTO_SYNC: "true"
+      GOOGLE_SHEETS_SYNC_INTERVAL: "10"
+      ENABLE_DEBT_REMINDERS: "true"
+      DEBT_REMINDER_CHANNEL: whatsapp
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/nitek-debt
+      N8N_ENABLED: "true"
+      APP_NAME: nitek
+      DEBT_REMINDER_DRY_RUN: "false"
+      DEBT_REMINDER_INTERVAL_SECONDS: "60"
+      DEBT_REMINDER_PERIOD_DAYS: "0"
+      DEFAULT_COUNTRY_CODE: "+221"
+      STORE_DOMAIN: https://nitec.space
+      ALLOWED_HOSTS_EXTRA: nitec.space,www.nitec.space
+      N8N_BASE_URL: http://n8n:5678
+      APP_PUBLIC_URL: http://nitek_app:8000
+      # Evolution API (remplace whatsapp-web.js)
+      EVOLUTION_API_URL: http://evolution_api:8080
+      EVOLUTION_API_KEY: 6bdee5b65f01ca23e3c542b88530dfd043841cfd08e1cd1f
+      EVOLUTION_INSTANCE: nitek
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - /opt/nitek/main.py:/app/main.py
+      - /opt/nitek/app:/app/app
+      - /opt/nitek/static:/app/static
+      - /opt/nitek/templates:/app/templates
+      - /opt/nitek/logs:/app/logs
+      - /opt/nitek/credentials:/app/credentials:ro
+      - /opt/nitek/data:/app/data
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - default
+      - n8n_network
+      - dokploy_network
+
+
+networks:
+  n8n_network:
+    external: true
+    name: n8n_n8n_network
+  dokploy_network:
+    external: true
+    name: dokploy-network

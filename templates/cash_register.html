@@ -1,0 +1,562 @@
+{% extends "base.html" %}
+
+{% block title %}Caisse - Nitec{% endblock %}
+
+{% block extra_head %}
+<style>
+.cash-card {
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    transition: all 0.2s;
+}
+.cash-card:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+.cash-amount {
+    font-size: 2rem;
+    font-weight: 800;
+}
+.cash-label {
+    font-size: 0.85rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.currency-input {
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: right;
+}
+.difference-positive {
+    color: #059669;
+}
+.difference-negative {
+    color: #dc2626;
+}
+.payment-method-row {
+    padding: 12px;
+    border-radius: 8px;
+    background: #f8fafc;
+    margin-bottom: 8px;
+}
+.closure-summary {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: white;
+    border-radius: 12px;
+    padding: 24px;
+}
+.closure-summary .amount {
+    font-size: 2.5rem;
+    font-weight: 800;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="h3 mb-1">
+            <i class="bi bi-cash-coin me-2 text-success"></i>Caisse du Jour
+        </h1>
+        <p class="text-muted mb-0">Suivi et fermeture de caisse</p>
+    </div>
+</div>
+
+<!-- Date Selector -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <i class="bi bi-calendar3 text-primary fs-2"></i>
+                    </div>
+                    <div class="col">
+                        <label for="cashDate" class="form-label">Date</label>
+                        <input type="date" class="form-control" id="cashDate">
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-primary" onclick="loadCashData()">
+                            <i class="bi bi-search"></i> Charger
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card bg-light">
+            <div class="card-body text-center">
+                <h5 class="card-title" id="currentDateDisplay">Aujourd'hui</h5>
+                <p class="text-muted mb-0" id="currentTime"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Résumé Théorique -->
+<div class="row mb-4">
+    <div class="col-12">
+        <h5 class="section-title mb-3">
+            <i class="bi bi-calculator me-2"></i>Caisse Théorique
+        </h5>
+    </div>
+    
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card cash-card h-100">
+            <div class="card-body text-center">
+                <div class="cash-label mb-2">Paiements Reçus</div>
+                <div class="cash-amount text-success" id="theoreticalPayments">0 F</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card cash-card h-100">
+            <div class="card-body text-center">
+                <div class="cash-label mb-2">Entrées Bancaires</div>
+                <div class="cash-amount text-info" id="theoreticalBankIn">0 F</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card cash-card h-100">
+            <div class="card-body text-center">
+                <div class="cash-label mb-2">Sorties Bancaires</div>
+                <div class="cash-amount text-danger" id="theoreticalBankOut">0 F</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card cash-card h-100">
+            <div class="card-body text-center">
+                <div class="cash-label mb-2">Dépenses du Jour</div>
+                <div class="cash-amount text-warning" id="theoreticalExpenses">0 F</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card cash-card h-100 border-success">
+            <div class="card-body text-center bg-light">
+                <div class="cash-label mb-2">Total Théorique</div>
+                <div class="cash-amount text-dark" id="theoreticalTotal">0 F</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Répartition par Méthode de Paiement -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-wallet2 me-2"></i>Répartition par Méthode</h5>
+            </div>
+            <div class="card-body" id="paymentMethodsList">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border" role="status"></div>
+                    <p class="mt-2">Chargement...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Dernières Transactions</h5>
+            </div>
+            <div class="card-body" id="recentTransactions">
+                <div class="text-center text-muted py-4">
+                    <div class="spinner-border" role="status"></div>
+                    <p class="mt-2">Chargement...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Fermeture de Caisse -->
+<div class="row mb-4">
+    <div class="col-12">
+        <h5 class="section-title mb-3">
+            <i class="bi bi-check-circle me-2"></i>Fermeture de Caisse
+        </h5>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Comptage Réel</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Espèces en Caisse</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control currency-input" id="countedCash" placeholder="0" onchange="calculateDifference()">
+                            <span class="input-group-text">F CFA</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Mobile Money</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control currency-input" id="countedMobile" placeholder="0" onchange="calculateDifference()">
+                            <span class="input-group-text">F CFA</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Carte Bancaire</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control currency-input" id="countedCard" placeholder="0" onchange="calculateDifference()">
+                            <span class="input-group-text">F CFA</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Chèques</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control currency-input" id="countedCheck" placeholder="0" onchange="calculateDifference()">
+                            <span class="input-group-text">F CFA</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Total Compté:</span>
+                            <strong id="countedTotal">0 F CFA</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Total Théorique:</span>
+                            <span id="expectedTotalDisplay">0 F CFA</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Différence:</span>
+                            <strong id="differenceAmount" class="difference-positive">0 F CFA</strong>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Note de fermeture</label>
+                            <textarea class="form-control" id="closureNote" rows="2" placeholder="Commentaire (optionnel)"></textarea>
+                        </div>
+                        <button class="btn btn-success w-100" onclick="saveClosure()">
+                            <i class="bi bi-check-lg me-2"></i>Valider la Fermeture
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="closure-summary h-100 d-flex flex-column justify-content-center">
+            <div class="text-center mb-3">
+                <i class="bi bi-cash-stack" style="font-size: 3rem; opacity: 0.8;"></i>
+            </div>
+            <div class="text-center mb-3">
+                <div class="small opacity-75">CAISSE DU JOUR</div>
+                <div class="amount" id="summaryTotal">0 F</div>
+            </div>
+            <div class="text-center">
+                <button class="btn btn-outline-light btn-sm" onclick="printClosure()">
+                    <i class="bi bi-printer me-2"></i>Imprimer le Rapport
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let cashData = null;
+let theoreticalTotal = 0;
+
+// Initialisation
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('cashDate').value = new Date().toISOString().split('T')[0];
+    updateTime();
+    setInterval(updateTime, 60000);
+    loadCashData();
+});
+
+function updateTime() {
+    const now = new Date();
+    document.getElementById('currentTime').textContent = now.toLocaleTimeString('fr-FR', { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+    });
+}
+
+async function loadCashData() {
+    const date = document.getElementById('cashDate').value;
+    if (!date) return;
+    
+    document.getElementById('currentDateDisplay').textContent = new Date(date).toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+    
+    try {
+        // Charger le récap quotidien pour avoir les données de caisse
+        const response = await apiRequest(`/api/daily-recap/stats?target_date=${date}`);
+        cashData = response.data || response;
+        
+        const finances = cashData.finances || {};
+        const payments = cashData.payments || {};
+        
+        // Calculer les totaux
+        const paymentsReceived = finances.payments_received || payments.total || 0;
+        const bankEntries = finances.bank_entries || 0;
+        const bankExits = finances.bank_exits || 0;
+        const dailyExpenses = finances.daily_purchases_total || finances.daily_purchases || 0;
+        theoreticalTotal = paymentsReceived + bankEntries - bankExits - dailyExpenses;
+
+        // Mettre à jour l'affichage
+        document.getElementById('theoreticalPayments').textContent = formatCFA(paymentsReceived);
+        document.getElementById('theoreticalBankIn').textContent = formatCFA(bankEntries);
+        document.getElementById('theoreticalBankOut').textContent = formatCFA(bankExits);
+        document.getElementById('theoreticalExpenses').textContent = formatCFA(dailyExpenses);
+        document.getElementById('theoreticalTotal').textContent = formatCFA(theoreticalTotal);
+        document.getElementById('expectedTotalDisplay').textContent = formatCFA(theoreticalTotal);
+        document.getElementById('summaryTotal').textContent = formatCFA(theoreticalTotal);
+        
+        // Afficher les méthodes de paiement
+        renderPaymentMethods(payments.list || []);
+        
+        // Afficher les dernières transactions
+        renderRecentTransactions(payments.list || []);
+        
+        // Recalculer la différence
+        calculateDifference();
+        
+    } catch (e) {
+        console.error('Erreur chargement caisse:', e);
+        showAlert('Erreur lors du chargement des données', 'danger');
+    }
+}
+
+function renderPaymentMethods(payments) {
+    // Grouper par méthode
+    const byMethod = {};
+    payments.forEach(p => {
+        const method = p.method || 'Espèces';
+        byMethod[method] = (byMethod[method] || 0) + p.amount;
+    });
+    
+    const container = document.getElementById('paymentMethodsList');
+    if (Object.keys(byMethod).length === 0) {
+        container.innerHTML = '<div class="text-center text-muted py-4">Aucun paiement</div>';
+        return;
+    }
+    
+    const methodIcons = {
+        'CASH': 'bi-cash',
+        'espece': 'bi-cash',
+        'Espèces': 'bi-cash',
+        'MOBILE': 'bi-phone',
+        'mobile': 'bi-phone',
+        'mobile_money': 'bi-phone',
+        'CARD': 'bi-credit-card',
+        'carte': 'bi-credit-card',
+        'CHECK': 'bi-bank',
+        'cheque': 'bi-bank',
+        'BANK': 'bi-bank',
+        'virement': 'bi-bank'
+    };
+    
+    container.innerHTML = Object.entries(byMethod).map(([method, amount]) => {
+        const icon = methodIcons[method] || 'bi-wallet';
+        return `
+            <div class="payment-method-row d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center">
+                    <i class="bi ${icon} me-3 text-primary fs-4"></i>
+                    <span class="fw-medium">${method}</span>
+                </div>
+                <strong>${formatCFA(amount)}</strong>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderRecentTransactions(payments) {
+    const container = document.getElementById('recentTransactions');
+    if (payments.length === 0) {
+        container.innerHTML = '<div class="text-center text-muted py-4">Aucune transaction</div>';
+        return;
+    }
+    
+    container.innerHTML = `
+        <div class="list-group list-group-flush">
+            ${payments.slice(0, 10).map(p => `
+                <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <div>
+                        <div class="fw-medium">${p.invoice_number || 'Paiement'}</div>
+                        <small class="text-muted">${p.time || ''} - ${p.method || 'Espèces'}</small>
+                    </div>
+                    <strong class="text-success">+${formatCFA(p.amount)}</strong>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function calculateDifference() {
+    const cash = parseFloat(document.getElementById('countedCash').value) || 0;
+    const mobile = parseFloat(document.getElementById('countedMobile').value) || 0;
+    const card = parseFloat(document.getElementById('countedCard').value) || 0;
+    const check = parseFloat(document.getElementById('countedCheck').value) || 0;
+    
+    const countedTotal = cash + mobile + card + check;
+    const difference = countedTotal - theoreticalTotal;
+    
+    document.getElementById('countedTotal').textContent = formatCFA(countedTotal);
+    
+    const diffEl = document.getElementById('differenceAmount');
+    diffEl.textContent = (difference >= 0 ? '+' : '') + formatCFA(difference);
+    diffEl.className = difference >= 0 ? 'difference-positive' : 'difference-negative';
+}
+
+async function saveClosure() {
+    const cash = parseFloat(document.getElementById('countedCash').value) || 0;
+    const mobile = parseFloat(document.getElementById('countedMobile').value) || 0;
+    const card = parseFloat(document.getElementById('countedCard').value) || 0;
+    const check = parseFloat(document.getElementById('countedCheck').value) || 0;
+    const note = document.getElementById('closureNote').value;
+    
+    const countedTotal = cash + mobile + card + check;
+    const difference = countedTotal - theoreticalTotal;
+    
+    if (!confirm(`Confirmer la fermeture de caisse ?\n\nThéorique: ${formatCFA(theoreticalTotal)}\nCompté: ${formatCFA(countedTotal)}\nDifférence: ${formatCFA(difference)}`)) {
+        return;
+    }
+    
+    try {
+        const date = document.getElementById('cashDate').value;
+        await apiRequest('/api/cash-register/closure', {
+            method: 'POST',
+            data: {
+                date: date,
+                counted_cash: cash,
+                counted_mobile: mobile,
+                counted_card: card,
+                counted_check: check,
+                counted_total: countedTotal,
+                theoretical_total: theoreticalTotal,
+                difference: difference,
+                note: note
+            }
+        });
+        
+        showAlert('Fermeture de caisse enregistrée avec succès', 'success');
+        printClosure();
+    } catch (e) {
+        console.error('Erreur:', e);
+        showAlert('Erreur lors de l\'enregistrement', 'danger');
+    }
+}
+
+function printClosure() {
+    const date = document.getElementById('cashDate').value;
+    const cash = parseFloat(document.getElementById('countedCash').value) || 0;
+    const mobile = parseFloat(document.getElementById('countedMobile').value) || 0;
+    const card = parseFloat(document.getElementById('countedCard').value) || 0;
+    const check = parseFloat(document.getElementById('countedCheck').value) || 0;
+    const countedTotal = cash + mobile + card + check;
+    const difference = countedTotal - theoreticalTotal;
+    
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+        <html>
+        <head>
+            <title>Fermeture Caisse - ${date}</title>
+            <style>
+                body { font-family: Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; }
+                h1 { text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; }
+                .date { text-align: center; color: #666; margin-bottom: 30px; }
+                table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+                th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+                th { background: #f5f5f5; }
+                .total { font-size: 1.2em; font-weight: bold; background: #e8f5e9; }
+                .difference { font-size: 1.2em; font-weight: bold; }
+                .positive { color: #2e7d32; }
+                .negative { color: #c62828; }
+                .footer { margin-top: 40px; text-align: center; font-size: 0.9em; color: #666; }
+                @media print { body { padding: 20px; } }
+            </style>
+        </head>
+        <body>
+            <h1>RAPPORT DE CAISSE</h1>
+            <div class="date">${new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+            
+            <h3>Théorique</h3>
+            <table>
+                <tr><td>Paiements Reçus</td><td style="text-align:right">${document.getElementById('theoreticalPayments').textContent}</td></tr>
+                <tr><td>Entrées Bancaires</td><td style="text-align:right">${document.getElementById('theoreticalBankIn').textContent}</td></tr>
+                <tr><td>Sorties Bancaires</td><td style="text-align:right">-${document.getElementById('theoreticalBankOut').textContent}</td></tr>
+                <tr><td>Dépenses du Jour</td><td style="text-align:right">-${document.getElementById('theoreticalExpenses').textContent}</td></tr>
+                <tr class="total"><td>TOTAL THÉORIQUE</td><td style="text-align:right">${formatCFA(theoreticalTotal)}</td></tr>
+            </table>
+            
+            <h3>Comptage Réel</h3>
+            <table>
+                <tr><td>Espèces</td><td style="text-align:right">${formatCFA(cash)}</td></tr>
+                <tr><td>Mobile Money</td><td style="text-align:right">${formatCFA(mobile)}</td></tr>
+                <tr><td>Carte Bancaire</td><td style="text-align:right">${formatCFA(card)}</td></tr>
+                <tr><td>Chèques</td><td style="text-align:right">${formatCFA(check)}</td></tr>
+                <tr class="total"><td>TOTAL COMPTÉ</td><td style="text-align:right">${formatCFA(countedTotal)}</td></tr>
+            </table>
+            
+            <h3>Résultat</h3>
+            <table>
+                <tr class="difference">
+                    <td>DIFFÉRENCE</td>
+                    <td style="text-align:right" class="${difference >= 0 ? 'positive' : 'negative'}">
+                        ${difference >= 0 ? '+' : ''}${formatCFA(difference)}
+                    </td>
+                </tr>
+            </table>
+            
+            ${document.getElementById('closureNote').value ? `
+            <h3>Note</h3>
+            <p>${document.getElementById('closureNote').value}</p>
+            ` : ''}
+            
+            <div class="footer">
+                <p>Document généré le ${new Date().toLocaleString('fr-FR')}</p>
+                <p>Nitec - Système de Gestion</p>
+            </div>
+            
+            <script>window.onload = () => { setTimeout(() => window.print(), 500); };</scr` + `ipt>
+        </body>
+        </html>
+    `);
+    printWindow.document.close();
+}
+
+function formatCFA(amount) {
+    return new Intl.NumberFormat('fr-FR').format(Math.round(amount)) + ' F CFA';
+}
+
+function showAlert(message, type) {
+    const container = document.getElementById('alerts-container') || document.body;
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} alert-dismissible fade show`;
+    alert.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    container.appendChild(alert);
+    setTimeout(() => alert.remove(), 5000);
+}
+</script>
+{% endblock %}
